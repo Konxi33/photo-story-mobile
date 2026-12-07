@@ -1,0 +1,93 @@
+[
+ {
+  "route": "#/home",
+  "text": "照片故事 把照片，写成一册随笔 继续上次 十一月的海 3 张 · 已写 2 · ",
+  "overflowX": 0,
+  "wide": [],
+  "problems": []
+ },
+ {
+  "route": "#/projects",
+  "text": "项目 1 个项目 · 320.5 KB 十一月的海 3 张 · 已写 2 · 1",
+  "overflowX": 0,
+  "wide": [],
+  "problems": []
+ },
+ {
+  "route": "#/gallery",
+  "text": "照片 共 3 张 · 来自 1 个项目 添加时间 ↓ 照片墙 选择 76 82 ",
+  "overflowX": 0,
+  "wide": [],
+  "problems": []
+ },
+ {
+  "route": "#/score",
+  "text": "评分 已评 2 张 · 平均 79.0 分 2 已评分 0 未评分 79.0 平",
+  "overflowX": 0,
+  "wide": [],
+  "problems": []
+ },
+ {
+  "route": "#/review",
+  "text": "评审 十一月的海 · 已评 0 张 十一月的海 — 平均分 — 最大分歧 三位评",
+  "overflowX": 0,
+  "wide": [],
+  "problems": []
+ },
+ {
+  "route": "#/book",
+  "text": "编排成书 2 章 · 收录 2 张 · 约 6 页 十一月的海 3 张 · 已写",
+  "overflowX": 0,
+  "wide": [],
+  "problems": []
+ },
+ {
+  "route": "#/compare",
+  "text": "选片擂台 两张里挑一张，挑到分数出来为止 重打 项目 十一月的海 2 张可打 本",
+  "overflowX": 0,
+  "wide": [],
+  "problems": []
+ },
+ {
+  "route": "#/growth",
+  "text": "摄影档案 这一年拍了什么，什么时候拍 总览  平均每次 3.0 张，选了 2 张",
+  "overflowX": 0,
+  "wide": [],
+  "problems": []
+ },
+ {
+  "route": "#/lab",
+  "text": "文案实验室 同一张照片，换几种写法比一比 清空  这里的试写不会存进项目。满意的",
+  "overflowX": 0,
+  "wide": [],
+  "problems": []
+ },
+ {
+  "route": "#/themes",
+  "text": "主题馆 八类照片，各自怎么拍、怎么写  你还没有「夜色与烟火」的照片。这类题材专",
+  "overflowX": 0,
+  "wide": [],
+  "problems": []
+ },
+ {
+  "route": "#/trash",
+  "text": "回收站 回收站是空的  在项目里删照片时，它们会先落到这里，8 秒内还能撤销；超",
+  "overflowX": 0,
+  "wide": [],
+  "problems": []
+ },
+ {
+  "route": "#/changelog",
+  "text": "更新日志 当前 0.1.0 只看要点 全部展开 v0.1.0 当前 大版本 20",
+  "overflowX": 0,
+  "wide": [],
+  "problems": []
+ },
+ {
+  "route": "#/settings",
+  "text": "设置 DeepSeek · deepseek-flash 模型与密钥 服务商 D",
+  "overflowX": 0,
+  "wide": [],
+  "problems": []
+ }
+]

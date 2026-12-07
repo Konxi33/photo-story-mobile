@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- 照片故事 手机版 · 自适应图标前景层
+       内容收在中心 66% 安全区内（Android 会把 108dp 图层裁成圆形/圆角方形，
+       圆形的可见直径只有 72dp = 本文件画布的 66.7%），所以画面整体缩到 0.82。
+       画的内容：一本摊开的相册，左页一张落日风景，右页几行字与一枚铜色书签。 -->
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#FFF8E9"/>
+      <stop offset="1" stop-color="#F1E4CA"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#2C6357"/>
+      <stop offset="1" stop-color="#1B453E"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(512 512) scale(0.82) translate(-512 -512)">
+    <!-- 相册封皮 -->
+    <path d="M188 300 Q340 258 512 326 Q684 258 836 300 V744 Q676 706 512 776 Q348 706 188 744Z" fill="#0E332E"/>
+    <path d="M212 336 Q356 300 512 362 Q668 300 812 336 V716 Q664 682 512 742 Q360 682 212 716Z" fill="#0A2622" opacity="0.5"/>
+
+    <!-- 左页：一张风景 -->
+    <path d="M236 316 Q372 288 496 348 V724 Q368 668 236 692Z" fill="url(#paper)"/>
+    <path d="M262 400 Q366 388 470 414 V520 Q366 496 262 506Z" fill="url(#sky)"/>
+    <circle cx="404" cy="444" r="30" fill="#E7B15F"/>
+    <path d="M262 520 L330 452 L378 502 L418 468 L470 528 V596 Q366 560 262 572Z" fill="#7FA189"/>
+    <path d="M262 610 Q366 638 470 620" fill="none" stroke="#C9B79A" stroke-width="13" stroke-linecap="round" opacity="0.7"/>
+
+    <!-- 右页：几行字 + 书签 -->
+    <path d="M528 348 Q652 288 788 316 V692 Q656 668 528 724Z" fill="url(#paper)"/>
+    <g fill="none" stroke="#B9A88C" stroke-width="19" stroke-linecap="round">
+      <path d="M584 430 Q700 404 752 410"/>
+      <path d="M584 492 Q700 466 752 472"/>
+      <path d="M584 554 Q664 534 716 536"/>
+    </g>
+    <path d="M672 590 L734 584 V686 L703 665 L672 692Z" fill="#C87A43"/>
+  </g>
+</svg>

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">照片故事</string>
+    <string name="title_activity_main">照片故事</string>
+    <string name="package_name">com.konxi.photostory</string>
+    <string name="custom_url_scheme">com.konxi.photostory</string>
+</resources>

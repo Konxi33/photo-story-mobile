@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 启动图：深墨绿底 + 居中的相册图标（旧系统走这张，Android 12+ 用 SplashScreen API） -->
+    <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+        <item android:drawable="@color/splashBackground" />
+        <item>
+            <bitmap android:src="@drawable/splash_logo" android:gravity="center" />
+        </item>
+    </layer-list>
+</resources>

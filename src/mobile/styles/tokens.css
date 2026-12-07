@@ -1,0 +1,414 @@
+@import 'tailwindcss';
+
+/* ============================================================================
+   照片故事 · 手机版 设计令牌
+   ----------------------------------------------------------------------------
+   与电脑版共享的是「性格」而不是「尺寸」：纸面底色、暖白、铜色强调、宋体标题。
+   手机版重做的是尺度与触感 —— 更大的点击区、更少的阴影层次、更接近原生应用的
+   材质与按压反馈、底部导航、抽屉与全屏页。
+
+   为什么用一套新的变量名（--m-*）：电脑版的 globals.css 里有一整套给桌面布局
+   用的令牌（侧栏宽度、玻璃模糊、密度三档），那套东西在手机上只会互相打架。
+   名字分开也让后来的人一眼看清：这一份是移动端。
+   ========================================================================== */
+
+@theme {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'HarmonyOS Sans SC',
+    'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-serif: 'Songti SC', 'Source Han Serif SC', 'Noto Serif SC', 'SimSun', serif;
+}
+
+:root {
+  /* 纸面与墨色 —— 沿用电脑版的色相，稍微提一点亮度，手机屏幕在户外更常见 */
+  --m-bg: #fbf9f5;
+  --m-bg-sunken: #f2efe8;
+  --m-surface: #ffffff;
+  --m-surface-2: #f7f4ed;
+  --m-ink: #1a1712;
+  --m-ink-2: #4d463c;
+  --m-ink-3: #837a6d;
+  --m-line: #e6dfd2;
+  --m-line-strong: #d6ccb9;
+
+  /* 铜色是「动作色」：主按钮、当前项、标题里的强调 */
+  --m-copper: #b25c34;
+  --m-copper-ink: #8d4526;
+  --m-copper-soft: #f6e8df;
+  --m-cool: #2f5875;
+
+  /* 状态色 */
+  --m-good: #2f7d5a;
+  --m-warn: #b07d20;
+  --m-bad: #b3402f;
+
+  /* 圆角：手机上一律更大，符合触屏的观感 */
+  --m-r-xs: 8px;
+  --m-r-sm: 12px;
+  --m-r-md: 16px;
+  --m-r-lg: 22px;
+  --m-r-xl: 28px;
+  --m-r-full: 999px;
+
+  /* 阴影：手机上层次靠色块和描边，阴影只用来托起浮层 */
+  --m-shadow-1: 0 1px 2px rgba(26, 23, 18, 0.06);
+  --m-shadow-2: 0 6px 20px -8px rgba(26, 23, 18, 0.22);
+  --m-shadow-3: 0 18px 44px -16px rgba(26, 23, 18, 0.32);
+
+  /* 动效：150–250ms，只在 transform / opacity 上做 */
+  --m-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --m-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --m-dur-1: 150ms;
+  --m-dur-2: 210ms;
+  --m-dur-3: 280ms;
+
+  /* 安全区：刘海屏/手势条，所有贴边元素都要吃这两个值 */
+  --m-safe-top: env(safe-area-inset-top, 0px);
+  --m-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --m-tabbar-h: 58px;
+  --m-header-h: 52px;
+
+  /* 半透明叠色：新版 WebView 用 color-mix 实时算，老机器用预置的 rgba。
+     安卓 7/8 出厂那批设备的系统 WebView 停在 Chrome 5x–8x，色标一旦算不出来
+     就是「透明」——顶栏变全透、错误条变白，看着像坏了。这里给出等价兜底。 */
+  --m-bg-a88: rgba(251, 249, 245, 0.88);
+  --m-bg-a92: rgba(251, 249, 245, 0.92);
+  --m-bg-a78: rgba(251, 249, 245, 0.78);
+  --m-ink-a62: rgba(26, 23, 18, 0.62);
+  --m-ink-a08: rgba(26, 23, 18, 0.08);
+  --m-good-a14: rgba(47, 125, 90, 0.14);
+  --m-warn-a16: rgba(176, 125, 32, 0.16);
+  --m-bad-a12: rgba(179, 64, 47, 0.12);
+  --m-bad-a14: rgba(179, 64, 47, 0.14);
+
+  color-scheme: light;
+}
+
+/* 能算 color-mix 的浏览器直接用令牌算，深浅色切换也会自动跟着变 */
+@supports (background: color-mix(in srgb, red 50%, transparent)) {
+  :root {
+    --m-bg-a88: color-mix(in srgb, var(--m-bg) 88%, transparent);
+    --m-bg-a92: color-mix(in srgb, var(--m-bg) 92%, transparent);
+    --m-bg-a78: color-mix(in srgb, var(--m-bg) 78%, transparent);
+    --m-ink-a62: color-mix(in srgb, var(--m-ink) 62%, transparent);
+    --m-ink-a08: color-mix(in srgb, var(--m-ink) 8%, transparent);
+    --m-good-a14: color-mix(in srgb, var(--m-good) 14%, transparent);
+    --m-warn-a16: color-mix(in srgb, var(--m-warn) 16%, transparent);
+    --m-bad-a12: color-mix(in srgb, var(--m-bad) 12%, transparent);
+    --m-bad-a14: color-mix(in srgb, var(--m-bad) 14%, transparent);
+  }
+}
+
+:root[data-theme='dark'] {
+  --m-bg: #121114;
+  --m-bg-sunken: #0c0b0e;
+  --m-surface: #1c1a1f;
+  --m-surface-2: #242128;
+  --m-ink: #f3efe7;
+  --m-ink-2: #bcb4a7;
+  --m-ink-3: #8b8377;
+  --m-line: #2e2b33;
+  --m-line-strong: #403c47;
+
+  --m-copper: #d97548;
+  --m-copper-ink: #f0a077;
+  --m-copper-soft: #33231c;
+  --m-cool: #6d9cbd;
+
+  --m-good: #5cb389;
+  --m-warn: #d4a343;
+  --m-bad: #e0705c;
+
+  --m-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --m-shadow-2: 0 6px 20px -8px rgba(0, 0, 0, 0.6);
+  --m-shadow-3: 0 18px 44px -16px rgba(0, 0, 0, 0.75);
+
+  /* 深色下的一批兜底色（老 WebView 用；能算 color-mix 的由下面的 @supports 覆盖） */
+  --m-bg-a88: rgba(18, 17, 20, 0.88);
+  --m-bg-a92: rgba(18, 17, 20, 0.92);
+  --m-bg-a78: rgba(18, 17, 20, 0.78);
+  --m-ink-a62: rgba(243, 239, 231, 0.62);
+  --m-ink-a08: rgba(243, 239, 231, 0.08);
+  --m-good-a14: rgba(92, 179, 137, 0.14);
+  --m-warn-a16: rgba(212, 163, 67, 0.16);
+  --m-bad-a12: rgba(224, 112, 92, 0.12);
+  --m-bad-a14: rgba(224, 112, 92, 0.14);
+
+  color-scheme: dark;
+}
+
+/* 圆角与密度：设置里能调，写在 <html data-corner> / <html data-density> 上 */
+:root[data-corner='soft'] {
+  --m-r-xs: 12px;
+  --m-r-sm: 16px;
+  --m-r-md: 20px;
+  --m-r-lg: 28px;
+  --m-r-xl: 36px;
+}
+:root[data-corner='sharp'] {
+  --m-r-xs: 4px;
+  --m-r-sm: 6px;
+  --m-r-md: 8px;
+  --m-r-lg: 12px;
+  --m-r-xl: 16px;
+}
+:root[data-density='compact'] {
+  --m-tabbar-h: 54px;
+  --m-header-h: 48px;
+}
+
+/* 动效档位：off 时把过渡压到 1ms，reduced 由系统媒体查询兜底 */
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  transition-duration: 1ms !important;
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+}
+
+/* ============================================================================
+   基础
+   ========================================================================== */
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+html {
+  /* 禁止下拉时整页橡皮筋、禁止系统字体缩放把布局挤坏 */
+  overscroll-behavior-y: none;
+  -webkit-text-size-adjust: 100%;
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  background: var(--m-bg);
+  color: var(--m-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* 手机上没有「悬停」这回事：任何 hover 效果都要包在媒体查询里 */
+@media (hover: hover) {
+  .m-hover-lift:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* 滚动容器：隐藏滚动条但仍可滚（触屏本来就不显示） */
+.m-scroll {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.m-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* 横向滚动的胶囊条 */
+.m-scroll-x {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.m-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+/* 数字等宽，评分/页数跳动时不抖 */
+.m-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+/* 标题：手机上标题更小更紧凑，靠字重和字距撑住气质 */
+.m-title {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.m-eyebrow {
+  font-size: 10.5px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--m-ink-3);
+  font-weight: 600;
+}
+
+/* 细描边卡片 */
+.m-card {
+  background: var(--m-surface);
+  border: 1px solid var(--m-line);
+  border-radius: var(--m-r-md);
+}
+
+/* 按下反馈：手机上每个可点区域都该有 */
+.m-press {
+  transition:
+    transform var(--m-dur-1) var(--m-ease),
+    opacity var(--m-dur-1) var(--m-ease),
+    background-color var(--m-dur-1) var(--m-ease);
+}
+.m-press:active {
+  transform: scale(0.97);
+  opacity: 0.9;
+}
+
+/* 页面进场：位移+淡入，只动 transform/opacity */
+@keyframes m-page-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.m-page-in {
+  animation: m-page-in var(--m-dur-3) var(--m-ease-out) both;
+}
+
+@keyframes m-sheet-up {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes m-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes m-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes m-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes m-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.m-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--m-surface-2) 25%,
+    var(--m-line) 37%,
+    var(--m-surface-2) 63%
+  );
+  background-size: 200% 100%;
+  animation: m-shimmer 1.4s linear infinite;
+  border-radius: var(--m-r-sm);
+}
+
+/* 相片：统一的比例与裁切，绝不让图片被拉变形 */
+.m-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: var(--m-surface-2);
+}
+
+/* 文本截断 */
+.m-clamp-1,
+.m-clamp-2,
+.m-clamp-3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.m-clamp-1 {
+  -webkit-line-clamp: 1;
+}
+.m-clamp-2 {
+  -webkit-line-clamp: 2;
+}
+.m-clamp-3 {
+  -webkit-line-clamp: 3;
+}
+
+/* 输入框去掉 iOS 的内阴影与圆角 */
+input,
+textarea,
+select,
+button {
+  font: inherit;
+  color: inherit;
+}
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--m-line-strong);
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -11px;
+  border-radius: 999px;
+  background: var(--m-surface);
+  border: 2px solid var(--m-copper);
+  box-shadow: var(--m-shadow-1);
+}
+
+/* 长按菜单：避免系统选中文字/弹出复制菜单 */
+.m-no-select {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* 图片可以长按保存的地方除外 */
+img {
+  -webkit-user-drag: none;
+}

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-motion="full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#faf8f3" />
+    <meta name="format-detection" content="telephone=no" />
+    <title>照片故事</title>
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <style>
+      /* 首帧防白闪：React 挂载前先铺一层与 App 同色的底，脚本读偏好后再改。 */
+      html,
+      body,
+      #root {
+        height: 100%;
+        margin: 0;
+        background: #faf8f3;
+      }
+      html[data-theme='dark'],
+      html[data-theme='dark'] body,
+      html[data-theme='dark'] #root {
+        background: #12110f;
+      }
+      #ps-boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: inherit;
+        z-index: 100;
+        transition: opacity 260ms ease;
+        font: 500 13px/1.5 -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        letter-spacing: 0.24em;
+        color: #b25c34;
+        opacity: 1;
+      }
+      #ps-boot[data-gone='1'] {
+        opacity: 0;
+        pointer-events: none;
+      }
+    </style>
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('ps:appearance');
+          var a = raw ? JSON.parse(raw) : null;
+          var mode = (a && a.themeMode) || 'system';
+          var dark =
+            mode === 'dark' ||
+            (mode === 'system' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+          if (a && a.fontFamily) document.documentElement.setAttribute('data-font', a.fontFamily);
+          var ui = localStorage.getItem('ps:ui-prefs');
+          if (ui) {
+            var p = JSON.parse(ui);
+            if (p.density) document.documentElement.setAttribute('data-density', p.density);
+            if (p.corner) document.documentElement.setAttribute('data-corner', p.corner);
+          }
+          var m = localStorage.getItem('ps:motion');
+          if (m) {
+            var mm = JSON.parse(m);
+            if (mm && mm.level) document.documentElement.setAttribute('data-motion', mm.level);
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="ps-boot">照片故事</div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
