@@ -54,7 +54,7 @@ import type {
   Project,
 } from '@/core/types/domain';
 import { ListRow, SectionTitle } from '@/mobile/components/common';
-import { useAppSettings } from '@/mobile/support/app-settings';
+import { useAppSettings, loadSettings } from '@/mobile/support/app-settings';
 import {
   Button,
   ConfirmDialog,
@@ -374,10 +374,22 @@ export function ExportDialog({ open, project, photos, onClose }: ExportDialogPro
       pptx: EDITION_PRESET_ID[resolveEdition(saved, 'ppt').edition],
     });
     void (async () => {
-      const [book, list] = await Promise.all([readBook(project.id), readHistory()]);
+      const [book, list, appSettings] = await Promise.all([
+        readBook(project.id),
+        readHistory(),
+        loadSettings().catch(() => null),
+      ]);
       if (!alive) return;
       setChapters(book?.chapters ?? []);
       setHistory(list);
+      // 设置页里的「默认相框」：项目自己没选过相框时用它开局。
+      // 这样用户在设置里选的相框是真的生效的，而不是一个存了没人读的开关。
+      const prefer = appSettings?.defaultFrame;
+      if (prefer) {
+        setDraft((current) =>
+          current.frame == null ? { ...current, frame: prefer as FrameStyle } : current,
+        );
+      }
     })();
     return () => {
       alive = false;

@@ -492,11 +492,10 @@ export function BookPage() {
       {/* 底部固定条：左边体量，右边保存。手机上「存了吗」必须一直看得见 */}
       {!loading && projects.length > 0 && photos.length > 0 && (
         <div
-          className="fixed inset-x-0 z-30 px-4 pb-2 pt-2"
+          className="m-glass fixed inset-x-0 z-30 px-4 pb-2 pt-2"
           style={{
             bottom: 'calc(var(--m-tabbar-h) + var(--m-safe-bottom))',
             background: 'var(--m-bg-a92)',
-            backdropFilter: 'saturate(1.4) blur(14px)',
             borderTop: '1px solid var(--m-line)',
           }}
         >

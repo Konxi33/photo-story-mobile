@@ -13,8 +13,10 @@
 //    由 src/lib/ai/quality-gate.ts 接进 auditStory —— 提示词里说的「不许」，
 //    生成后能真正数出来，不靠模型自觉。
 //
-// 约束：本文件不 import 任何东西（避免与 quality-gate 形成环），
+// 约束：只 import 无依赖的叶子模块（避免与 quality-gate 形成环），
 // 判据全是纯正则，同样的输入永远得到同样的结果。
+
+import { splitSentences as splitChineseSentences } from '@/core/lib/text/sentences';
 
 /**
  * 七种局面。顺序即提示词里的顺序：从「有动作」到「没有事可讲」，
@@ -228,10 +230,7 @@ const STATE_PHRASE =
   /^(?:[\u4e00-\u9fa5]{0,3}(?:很|挺|太|特别|格外|十分|非常|有些|有点儿)|一片|到处|全是|满是|安静|静悄悄|嘈杂|热闹|下了|下过|下着|飘着|刮着|起雾|亮着|暗着)/;
 
 function splitSentences(text: string): string[] {
-  return text
-    .split(/(?<=[。！？…])/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+  return splitChineseSentences(text);
 }
 
 /** 一句里顿号超过三个 = 在清点画面 */

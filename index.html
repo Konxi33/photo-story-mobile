@@ -29,6 +29,9 @@
         inset: 0;
         display: grid;
         place-items: center;
+        align-content: center;
+        gap: 10px;
+        padding: 0 32px;
         background: inherit;
         z-index: 100;
         transition: opacity 260ms ease;
@@ -36,6 +39,15 @@
         letter-spacing: 0.24em;
         color: #b25c34;
         opacity: 1;
+        text-align: center;
+      }
+      #ps-boot-hint {
+        max-width: 22em;
+        letter-spacing: 0.02em;
+        font-weight: 400;
+        font-size: 12px;
+        line-height: 1.7;
+        color: #8a7f70;
       }
       #ps-boot[data-gone='1'] {
         opacity: 0;
@@ -72,7 +84,31 @@
   </head>
   <body>
     <div id="root"></div>
-    <div id="ps-boot">照片故事</div>
+    <div id="ps-boot">
+      <span id="ps-boot-label">照片故事</span>
+      <span id="ps-boot-hint"></span>
+    </div>
+    <script>
+      // 兜底：如果主程序根本没跑起来（老 WebView 不认 module 脚本、或打包产物解析失败），
+      // 页面会永远停在启动遮罩上，用户只看到「卡住」。这段是普通脚本，一定会执行，
+      // 所以由它来在 8 秒后把原因写出来，而不是让人对着一个不动的字发呆。
+      (function () {
+        window.__PS_BOOT_OK = false;
+        var timer = setTimeout(function () {
+          if (window.__PS_BOOT_OK) return;
+          var hint = document.getElementById('ps-boot-hint');
+          if (!hint) return;
+          hint.textContent =
+            '打开得有点慢。如果一直停在这里，多半是系统 WebView 太旧：' +
+            '到「应用商店」把「Android System WebView」更新到最新，或在「设置 → 应用」里' +
+            '卸载它的更新后重装，然后重新打开本应用。';
+        }, 8000);
+        window.__PS_BOOT_DONE = function () {
+          window.__PS_BOOT_OK = true;
+          clearTimeout(timer);
+        };
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

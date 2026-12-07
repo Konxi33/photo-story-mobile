@@ -18,6 +18,7 @@ import { getStorageUsage } from '@/core/lib/storage/usage';
 import { formatBytes, randomId } from '@/core/lib/utils';
 import type { Project, ProjectSummary } from '@/core/types/domain';
 import { MobileHeader, PageBottom } from '@/mobile/shell/app-frame';
+import { useMobileBack } from '@/mobile/shell/use-mobile-back';
 import { Icon } from '@/mobile/ui/icons';
 import {
   Button,
@@ -57,6 +58,35 @@ export function ProjectsPage() {
   const [renameTarget, setRenameTarget] = useState<ProjectSummary | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null);
+
+  // 项目页上开着的都是弹层：搜索 → 新建 → 更多菜单 → 重命名 → 删除确认，
+  // 按返回要一层层关掉，而不是直接退出应用（项目页是根 Tab）。
+  useMobileBack(
+    () => {
+      if (deleteTarget) {
+        setDeleteTarget(null);
+        return true;
+      }
+      if (renameTarget) {
+        setRenameTarget(null);
+        return true;
+      }
+      if (menuTarget) {
+        setMenuTarget(null);
+        return true;
+      }
+      if (createOpen) {
+        setCreateOpen(false);
+        return true;
+      }
+      if (searchOpen) {
+        setSearchOpen(false);
+        return true;
+      }
+      return false;
+    },
+    Boolean(deleteTarget || renameTarget || menuTarget || createOpen || searchOpen),
+  );
 
   const load = useCallback(async () => {
     try {

@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <!-- 自适应图标背景层：纯深墨绿渐变，无图形，保证前景在任何遮罩下都清晰 -->
+  <!-- 自适应图标背景层：暖炭色渐变（与电脑版 1.0.0.1 同色），无图形，保证前景在任何遮罩下都清晰 -->
   <defs>
-    <linearGradient id="bg" x1="0.1" y1="0" x2="0.9" y2="1">
-      <stop stop-color="#1D4C43"/>
-      <stop offset="0.55" stop-color="#123B35"/>
-      <stop offset="1" stop-color="#0B2421"/>
+    <linearGradient id="bg" x1="0.05" y1="0" x2="0.6" y2="1">
+      <stop stop-color="#4A3524"/>
+      <stop offset="0.55" stop-color="#2E1D13"/>
+      <stop offset="1" stop-color="#180E09"/>
     </linearGradient>
   </defs>
   <rect width="1024" height="1024" fill="url(#bg)"/>

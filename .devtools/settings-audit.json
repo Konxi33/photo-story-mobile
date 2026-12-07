@@ -1,0 +1,92 @@
+{
+  "fields": 46,
+  "dead": [
+    "lastExportSettings",
+    "backgroundBlur",
+    "wallView",
+    "gallerySort",
+    "gallerySortDir",
+    "galleryColumns",
+    "galleryShowDates",
+    "sidebarMode",
+    "sidebarCollapsed",
+    "defaultFrame",
+    "startPage",
+    "defaultLayoutPreset",
+    "autoCheckUpdates"
+  ],
+  "weak": [
+    {
+      "field": "aiImageMaxEdge",
+      "hits": 3,
+      "where": [
+        "src\\core\\config\\app.ts×1",
+        "src\\core\\lib\\upload\\pipeline.ts×2"
+      ]
+    },
+    {
+      "field": "previewMaxEdge",
+      "hits": 3,
+      "where": [
+        "src\\core\\config\\app.ts×1",
+        "src\\core\\lib\\upload\\pipeline.ts×2"
+      ]
+    },
+    {
+      "field": "storageNoticeDismissed",
+      "hits": 2,
+      "where": [
+        "src\\core\\config\\app.ts×2"
+      ]
+    },
+    {
+      "field": "animations",
+      "hits": 3,
+      "where": [
+        "src\\core\\lib\\motion-prefs.ts×3"
+      ]
+    },
+    {
+      "field": "wallColumns",
+      "hits": 3,
+      "where": [
+        "src\\mobile\\pages\\gallery.tsx×3"
+      ]
+    },
+    {
+      "field": "compressOnUpload",
+      "hits": 1,
+      "where": [
+        "src\\core\\lib\\upload\\pipeline.ts×1"
+      ]
+    },
+    {
+      "field": "keepOriginal",
+      "hits": 3,
+      "where": [
+        "src\\core\\lib\\upload\\pipeline.ts×3"
+      ]
+    },
+    {
+      "field": "scoreEngine",
+      "hits": 1,
+      "where": [
+        "src\\core\\lib\\score\\dispatch.ts×1"
+      ]
+    },
+    {
+      "field": "exportDir",
+      "hits": 1,
+      "where": [
+        "src\\core\\lib\\export\\output.ts×1"
+      ]
+    },
+    {
+      "field": "revealAfterExport",
+      "hits": 1,
+      "where": [
+        "src\\core\\lib\\export\\output.ts×1"
+      ]
+    }
+  ]
+}

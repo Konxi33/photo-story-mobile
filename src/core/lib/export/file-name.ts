@@ -15,6 +15,39 @@ export const DEFAULT_FILE_NAME_TEMPLATE = '{项目名}_{日期}';
 /** 文件名总长上限（Windows 常见 255，但路径 + 扩展名要留余量） */
 const MAX_BASE_LEN = 80;
 
+/**
+ * 0.1.1.0.m：判断一个名字里有没有「实义字符」。
+ *
+ * 以前用 Unicode property escape（反斜杠 p 加大括号那种）判断，但它需要 Chrome 64+，
+ * 而且带该转义的正则**字面量在解析阶段**就会让老 WebView 抛 SyntaxError，
+ * 整个 bundle 不执行（红米 8A 这类机器上表现为白屏）。
+ * 这里改成纯码点区间判断，行为一致：字母、数字、以及中文等非 ASCII 文字都算实义字符；
+ * 只剩符号（「—」「·」「....」）才判为否。
+ */
+function hasMeaningfulChar(text: string): boolean {
+  for (const ch of text) {
+    const code = ch.codePointAt(0) ?? 0;
+    if (code < 0x80) {
+      // ASCII：字母或数字
+      if ((code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122)) {
+        return true;
+      }
+      continue;
+    }
+    // 非 ASCII 的文字区段（中日韩、假名、谚文、全角字母数字）都算实义字符
+    if (
+      (code >= 0x2e80 && code <= 0x9fff) || // CJK 部首、假名、统一汉字
+      (code >= 0xac00 && code <= 0xd7af) || // 谚文
+      (code >= 0xf900 && code <= 0xfaff) || // CJK 兼容汉字
+      (code >= 0xff10 && code <= 0xff5a) || // 全角数字字母
+      (code >= 0x20000 && code <= 0x3ffff) // 扩展区汉字
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Windows / macOS / Linux 通吃的非法字符 */
 // eslint-disable-next-line no-control-regex
 const ILLEGAL = /[\\/:*?"<>|\u0000-\u001f]/g;
@@ -86,7 +119,7 @@ export function renderFileName({
   // 项目名可能一个字都没有（用户新建后没改名，或者名字里全是 / * 这类字符），
   // 这时用「照片故事」兜底，别产出「-_2026-03-05.pdf」这种认不出的名字。
   const rawProject = sanitizeFilePart(projectName);
-  const project = /[\p{L}\p{N}]/u.test(rawProject) ? rawProject : '照片故事';
+  const project = hasMeaningfulChar(rawProject) ? rawProject : '照片故事';
   const stamp = formatDateStamp(date ?? new Date());
   const count = String(Math.max(0, Math.round(photoCount)));
 
@@ -97,7 +130,7 @@ export function renderFileName({
     .replace(/\{张数\}/g, count);
   base = stripKnownExt(sanitizeFilePart(base)).slice(0, MAX_BASE_LEN);
   // 模板渲染完只剩符号（「—」「·」「....」）→ 退回默认，绝不产出认不出的名字
-  if (!/[\p{L}\p{N}]/u.test(base)) {
+  if (!hasMeaningfulChar(base)) {
     base = sanitizeFilePart(
       DEFAULT_FILE_NAME_TEMPLATE.replace('{项目名}', project).replace('{日期}', stamp),
     ).slice(0, MAX_BASE_LEN);

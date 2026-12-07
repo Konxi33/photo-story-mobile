@@ -323,6 +323,20 @@ export function GalleryPage() {
     });
   }, [viewerIndex]);
 
+  // 搜索框和筛选面板也是「一层」：开着的时候返回键先关它们。
+  // （多选和预览的处理器在上面先注册，栈是后进先出，所以它们仍然优先。）
+  useEffect(() => {
+    if (!searchOpen && !sheetOpen) return;
+    return registerBackHandler(() => {
+      if (sheetOpen) {
+        setSheetOpen(false);
+        return true;
+      }
+      setSearchOpen(false);
+      return true;
+    });
+  }, [searchOpen, sheetOpen]);
+
   /* ---------------------------------------------------------------- 渲染 */
 
   const openViewer = useCallback(

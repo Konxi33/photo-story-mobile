@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 与界面同一套色：深墨绿主色、铜色点缀、纸白背景 -->
-    <color name="colorPrimary">#123B35</color>
-    <color name="colorPrimaryDark">#0B2421</color>
+    <!-- 与界面同一套色：暖炭主色（和新图标一致）、铜色点缀、纸白背景 -->
+    <color name="colorPrimary">#2E1D13</color>
+    <color name="colorPrimaryDark">#180E09</color>
     <color name="colorAccent">#C87A43</color>
     <color name="appBackground">#FBF9F5</color>
-    <color name="splashBackground">#123B35</color>
+    <color name="splashBackground">#2E1D13</color>
 </resources>

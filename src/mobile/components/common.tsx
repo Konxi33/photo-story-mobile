@@ -120,7 +120,7 @@ export function ProjectCard({
           aria-label={`${project.name} 的更多操作`}
           onClick={onMore}
           className="m-press absolute right-1.5 top-1.5 flex h-9 w-9 items-center justify-center rounded-full"
-          style={{ background: 'rgba(0,0,0,0.42)', color: '#fff', backdropFilter: 'blur(4px)' }}
+          style={{ background: 'rgba(0,0,0,0.55)', color: '#fff' }}
         >
           <Icon.more size={18} color="#fff" />
         </button>

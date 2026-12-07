@@ -52,7 +52,7 @@ export function GrowthPage() {
 
   return (
     <>
-      <MobileHeader large title="摄影档案" subtitle="这一年拍了什么，什么时候拍" back={false} />
+      <MobileHeader large back title="摄影档案" subtitle="这一年拍了什么，什么时候拍" />
 
       <main className="m-page-in">
         {!stats ? (

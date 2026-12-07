@@ -32,6 +32,7 @@ import { Icon } from '@/mobile/ui/icons';
 import { saveExportFile } from '@/mobile/platform/files';
 import { registerBackHandler } from '@/mobile/platform/native';
 import { useAssetUrl } from '@/mobile/support/asset-url';
+import { readAdvice } from '@/mobile/support/advice';
 
 interface Candidate {
   photo: Photo;
@@ -169,7 +170,7 @@ export function ReviewPage() {
           signal,
         );
         if (result.ok) {
-          verdicts.push({ judge: persona.id, score: result.score.overall, advice: result.scoreAdvice ?? [] });
+          verdicts.push({ judge: persona.id, score: result.score.overall, advice: readAdvice(result.scoreAdvice) });
         } else {
           verdicts.push({ judge: persona.id, score: null, advice: [], error: result.error.message });
         }
@@ -326,6 +327,7 @@ export function ReviewPage() {
     <>
       <MobileHeader
         large
+        back
         title="评审"
         subtitle={
           projects.length === 0
@@ -447,11 +449,10 @@ export function ReviewPage() {
       {/* 底部：主操作 + 清空 */}
       {photos.length > 0 && (
         <div
-          className="fixed inset-x-0 z-40 px-4 pb-2 pt-2"
+          className="m-glass fixed inset-x-0 z-40 px-4 pb-2 pt-2"
           style={{
             bottom: 'calc(var(--m-tabbar-h) + var(--m-safe-bottom))',
             background: 'var(--m-bg-a92)',
-            backdropFilter: 'blur(12px)',
             borderTop: '1px solid var(--m-line)',
           }}
         >

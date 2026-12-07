@@ -16,6 +16,7 @@ import { PhotoRepository, ProjectRepository } from '@/core/lib/db';
 import { formatExifLine } from '@/core/lib/image/exif';
 import type { Photo } from '@/core/types/domain';
 import { useAssetUrl } from '@/mobile/support/asset-url';
+import { goBack } from '@/mobile/shell/navigation';
 import { Button, Spinner, useToast } from '@/mobile/ui';
 import { Icon } from '@/mobile/ui/icons';
 
@@ -248,7 +249,7 @@ export function FlipPage() {
           <button
             type="button"
             aria-label="退出预览"
-            onClick={() => navigate(ROUTES.book)}
+            onClick={() => goBack(navigate, `/flip/${projectId}`)}
             className="m-press flex h-11 w-11 items-center justify-center rounded-full"
             style={{ color: '#fff' }}
           >

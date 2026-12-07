@@ -15,6 +15,8 @@ installPolyfills();
 function boot(): void {
   const container = document.getElementById('root');
   if (!container) return;
+  // 告诉 index.html 里的兜底脚本「主程序已经跑起来了」，8 秒后就不用再喊 WebView 太旧。
+  (window as unknown as { __PS_BOOT_DONE?: () => void }).__PS_BOOT_DONE?.();
   const bootMask = document.getElementById('ps-boot');
   bootMask?.remove();
 

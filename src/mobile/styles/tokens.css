@@ -265,19 +265,39 @@ body {
   border-radius: var(--m-r-md);
 }
 
-/* 按下反馈：手机上每个可点区域都该有 */
+/* 应用外壳：原来用 min-h-dvh，dvh 会随地址栏/键盘高度变化反复重算高度，
+   安卓 WebView 上每次都是整页 relayout（切页那一下「抖」）。#root 已经有 height:100%，
+   这里用百分比就够了，不再跟着视口抖动。 */
+.m-app-frame {
+  min-height: 100%;
+  background: var(--m-bg);
+}
+
+/* 按下反馈：手机上每个可点区域都该有。
+   只改 opacity / background-color —— 原先用 transform: scale(0.97)，
+   列表里每张卡片都带这个 class，一按就新建/销毁合成层，滚动中按下会整帧重绘。 */
 .m-press {
   transition:
-    transform var(--m-dur-1) var(--m-ease),
     opacity var(--m-dur-1) var(--m-ease),
     background-color var(--m-dur-1) var(--m-ease);
 }
 .m-press:active {
-  transform: scale(0.97);
+  opacity: 0.62;
+}
+/* 图标按钮这类小块才做缩放：不会撑破布局，也不在滚动容器里触发重新合成 */
+.m-press-scale {
+  transition:
+    transform var(--m-dur-1) var(--m-ease),
+    opacity var(--m-dur-1) var(--m-ease);
+}
+.m-press-scale:active {
+  transform: scale(0.94);
   opacity: 0.9;
 }
 
-/* 页面进场：位移+淡入，只动 transform/opacity */
+/* 页面进场：位移+淡入，只动 transform/opacity。
+   弱机（data-perf='smooth'）上直接关掉：整页 280ms 的位移动画在 ScrollView 里
+   和 sticky 顶栏同时跑，正是「切页时抖一下」的观感来源。 */
 @keyframes m-page-in {
   from {
     opacity: 0;
@@ -290,6 +310,44 @@ body {
 }
 .m-page-in {
   animation: m-page-in var(--m-dur-3) var(--m-ease-out) both;
+}
+
+/* ------------------------------------------------------------------ 毛玻璃与流畅优先
+   backdrop-filter 是安卓 WebView 上最贵的属性：底栏/顶栏一开模糊，
+   每次滚动都要把背后整块内容重新模糊一遍，红米 8A 这种机器直接掉到十几帧。
+   所以模糊统一放在 .m-glass 里，由 <html data-perf> 控制开关：
+     pretty（默认，新机型）  保留半透明 + 模糊
+     smooth（低端机/用户手动）不透明底 + 无模糊，滚动变成纯合成
+   data-perf 由 src/mobile/support/perf.ts 写在 <html> 上。 */
+.m-glass {
+  backdrop-filter: saturate(1.4) blur(16px);
+  -webkit-backdrop-filter: saturate(1.4) blur(16px);
+}
+.m-header.m-glass {
+  backdrop-filter: saturate(1.4) blur(14px);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+}
+
+:root[data-perf='smooth'] .m-glass,
+:root[data-perf='smooth'] .m-header.m-glass {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--m-bg) !important;
+}
+/* 弱机上所有弹层遮罩也不再叠模糊 */
+:root[data-perf='smooth'] .m-glass-soft {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 弱机关掉整页进场位移（内容 Loading 时最明显）：只留极短淡入 */
+:root[data-perf='smooth'] .m-page-in {
+  animation: m-fade-in 90ms linear both;
+}
+
+/* 滚动中的缩放/位移动画在弱机上全部取消，避免手指按住列表项时整帧重绘 */
+:root[data-perf='smooth'] .m-press-scale:active {
+  transform: none;
 }
 
 @keyframes m-sheet-up {

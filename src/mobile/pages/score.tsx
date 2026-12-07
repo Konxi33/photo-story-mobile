@@ -13,11 +13,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PHOTO_ERROR_LABELS } from '@/core/config/app';
 import { AssetRepository, PhotoRepository } from '@/core/lib/db';
 import { scorePhoto } from '@/core/lib/score/dispatch';
+import { readScore } from '@/core/lib/export/score-read';
 import type { Photo, ScoreBreakdown } from '@/core/types/domain';
 import { MobileHeader, PageBottom } from '@/mobile/shell/app-frame';
+import { useMobileBack } from '@/mobile/shell/use-mobile-back';
 import { StatCell } from '@/mobile/components/common';
 import { Button, EmptyState, Progress, Sheet, Spinner, useToast } from '@/mobile/ui';
 import { Icon } from '@/mobile/ui/icons';
+import { readAdvice } from '@/mobile/support/advice';
 import { useAssetUrl } from '@/mobile/support/asset-url';
 
 const CONCURRENCY = 2;
@@ -38,6 +41,7 @@ const DIM_LABELS: Array<[keyof ScoreBreakdown, string]> = [
   ['technique', '技术'],
 ];
 
+
 export function ScorePage() {
   const toast = useToast();
 
@@ -53,6 +57,15 @@ export function ScorePage() {
 
   const [detailId, setDetailId] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE_SIZE);
+
+  // 详情弹层开着的时候，返回键先关弹层，不要直接退到项目列表
+  useMobileBack(() => {
+    if (detailId) {
+      setDetailId(null);
+      return true;
+    }
+    return false;
+  }, Boolean(detailId));
 
   const abortRef = useRef<AbortController | null>(null);
   const sentinelRef = useRef<HTMLButtonElement | null>(null);
@@ -257,6 +270,7 @@ export function ScorePage() {
     <>
       <MobileHeader
         large
+        back
         title="评分"
         subtitle={
           loading
@@ -354,11 +368,10 @@ export function ScorePage() {
 
       {/* 底部主按钮：永远停在拇指够得到的位置，不随列表滚走 */}
       <div
-        className="fixed inset-x-0 z-40 px-4 pb-2 pt-2"
+        className="m-glass fixed inset-x-0 z-40 px-4 pb-2 pt-2"
         style={{
           bottom: 'calc(var(--m-tabbar-h) + var(--m-safe-bottom))',
           background: 'var(--m-bg-a92)',
-          backdropFilter: 'blur(12px)',
           borderTop: '1px solid var(--m-line)',
         }}
       >
@@ -516,8 +529,10 @@ function ScoreDetail({
   onScore: () => void;
   running: boolean;
 }) {
-  const score = row.photo.analysis?.score;
-  const advice = row.photo.analysis?.scoreAdvice ?? [];
+  // 老数据里 score 可能是裸数字、breakdown 可能缺项，scoreAdvice 可能是单个字符串，
+  // 直接 .toFixed / .map 都会让整个详情白掉，所以统一走兜底读取。
+  const score = readScore(row.photo.analysis?.score);
+  const advice = readAdvice(row.photo.analysis?.scoreAdvice);
   const story = row.photo.analysis?.story;
 
   if (!score) {

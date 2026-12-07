@@ -15,6 +15,7 @@ import { matchThemes, suggestTheme, type ThemeMatch } from '@/core/lib/themes/li
 import type { Photo } from '@/core/types/domain';
 import { SectionTitle } from '@/mobile/components/common';
 import { MobileHeader, PageBottom } from '@/mobile/shell/app-frame';
+import { useMobileBack } from '@/mobile/shell/use-mobile-back';
 import { useAssetUrl, useAssetUrls } from '@/mobile/support/asset-url';
 import { Button, EmptyState, Sheet, Spinner, useToast } from '@/mobile/ui';
 import { Icon } from '@/mobile/ui/icons';
@@ -30,6 +31,19 @@ export function ThemesPage() {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
+
+  // 大图预览 → 主题详情 → 页面，一层层退
+  useMobileBack(() => {
+    if (previewId) {
+      setPreviewId(null);
+      return true;
+    }
+    if (openId) {
+      setOpenId(null);
+      return true;
+    }
+    return false;
+  }, Boolean(previewId || openId));
 
   useEffect(() => {
     let cancelled = false;

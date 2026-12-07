@@ -1,15 +1,16 @@
 {
   "name": "photo-story-mobile",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1.0",
   "type": "module",
-  "description": "照片故事 手机版 0.1.0",
+  "description": "照片故事 手机版 0.1.1.0（版本号末尾加 m）",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/flatten-css.mjs",
+    "build": "tsc -b && vite build && node scripts/flatten-css.mjs && node .devtools/check-es5.cjs",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty false",
     "test": "vitest run",
+    "scan:legacy": "node .devtools/scan-legacy.cjs && node .devtools/check-es5.cjs",
     "android:sync": "npm run build && cap sync android",
     "android:apk": "npm run build && cap sync android && cd android && gradlew.bat assembleRelease"
   },
@@ -43,10 +44,12 @@
     "@tailwindcss/vite": "^4.1.13",
     "@types/react": "^19.1.13",
     "@types/react-dom": "^19.1.9",
+    "@vitejs/plugin-legacy": "^7.2.1",
     "@vitejs/plugin-react": "^5.0.2",
     "jsdom": "^26.1.0",
     "sharp": "^0.35.6",
     "tailwindcss": "^4.1.13",
+    "terser": "^5.51.4",
     "typescript": "^5.8.3",
     "vite": "^7.1.5",
     "vitest": "^3.2.4"

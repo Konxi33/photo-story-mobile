@@ -27,6 +27,7 @@ import type {
   TitleStyle,
 } from '@/core/types/domain';
 import { MobileHeader, PageBottom } from '@/mobile/shell/app-frame';
+import { useMobileBack } from '@/mobile/shell/use-mobile-back';
 import { Button, Chip, EmptyState, Segmented, Sheet, Spinner, TextField, useToast } from '@/mobile/ui';
 import { Icon } from '@/mobile/ui/icons';
 import { PhotoTile, SectionTitle } from '@/mobile/components/common';
@@ -52,6 +53,15 @@ export function LabPage() {
   const [photos, setPhotos] = useState<Photo[] | null>(null);
   const [photoId, setPhotoId] = useState<string>('');
   const [pickerOpen, setPickerOpen] = useState(false);
+
+  // 照片选择器开着时返回先关它
+  useMobileBack(() => {
+    if (pickerOpen) {
+      setPickerOpen(false);
+      return true;
+    }
+    return false;
+  }, pickerOpen);
 
   const [narrative, setNarrative] = useState<NarrativeStyle>(DEFAULT_NARRATIVE_STYLE);
   const [titleStyle, setTitleStyle] = useState<TitleStyle>(DEFAULT_TITLE_STYLE);
@@ -192,6 +202,7 @@ export function LabPage() {
     <>
       <MobileHeader
         large
+        back
         title="文案实验室"
         subtitle="同一张照片，换几种写法比一比"
         actions={

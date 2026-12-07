@@ -32,6 +32,7 @@ import {
 } from '@/core/lib/ai/title-doctor';
 import { isCompositionOpening, isNearDuplicate, isPhotoProcess, isPropLabelTitle } from '@/core/lib/ai/polish';
 import { detectSituationFailures } from '@/core/lib/ai/situation';
+import { splitSentences } from '@/core/lib/text/sentences';
 import { clampTitleRange } from '@/core/config/styles';
 import type { TitleStyle } from '@/core/types/domain';
 
@@ -152,14 +153,6 @@ const SEVERITY_WEIGHT: Record<AuditSeverity, number> = { error: 12, warn: 4, inf
 /** 中文按字计数（与 story-length / title-doctor 同一口径：去空白后按码点算） */
 function charCount(text: string): number {
   return Array.from(text.replace(/\s+/g, '')).length;
-}
-
-/** 按整句切分，保留句末标点 */
-function splitSentences(text: string): string[] {
-  return text
-    .split(/(?<=[。！？…])/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
 }
 
 function issue(
@@ -1342,11 +1335,8 @@ export function repairStory(story: string, options: RepairStoryOptions = {}): Re
     return { story, issues, changed: false, remaining: issues, notes };
   }
 
-  // splitSentences 用后行断言切分，末尾空串要滤掉，否则拼回去会多出句号
-  let sentences = story
-    .split(/(?<=[。！？…])/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+  // splitSentences 已滤掉空串，拼回去不会多出句号
+  let sentences = splitSentences(story);
 
   // 1) 从末尾往前砍升华句
   let cutEnding = 0;

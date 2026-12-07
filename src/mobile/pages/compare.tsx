@@ -12,6 +12,7 @@ import { ROUTES } from '@/core/config/app';
 import { PhotoRepository, ProjectRepository } from '@/core/lib/db';
 import type { Photo, ProjectSummary } from '@/core/types/domain';
 import { MobileHeader, PageBottom } from '@/mobile/shell/app-frame';
+import { useMobileBack } from '@/mobile/shell/use-mobile-back';
 import {
   Button,
   EmptyState,
@@ -53,6 +54,15 @@ export function ComparePage() {
   const [cursor, setCursor] = useState(0);
   const [wins, setWins] = useState<Record<string, number>>({});
   const [seen, setSeen] = useState<Record<string, number>>({});
+
+  // 选片器开着的时候返回先关它
+  useMobileBack(() => {
+    if (pickerOpen) {
+      setPickerOpen(false);
+      return true;
+    }
+    return false;
+  }, pickerOpen);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -189,7 +199,7 @@ export function ComparePage() {
         large
         title="选片擂台"
         subtitle="两张里挑一张，挑到分数出来为止"
-        back={false}
+        back
         actions={
           ranking.length > 0 ? (
             <Button

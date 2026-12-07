@@ -8,12 +8,11 @@
 // 顶栏是「页面自己的」：每个页面决定标题、返回键、右侧动作，壳只负责留出安全区。
 // 这样工作台、成书、排版台这类需要全屏的页面可以完全不要顶栏。
 
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { App } from '@capacitor/app';
+import { useMemo, type MouseEvent, type ReactNode } from 'react';
+import { NavLink, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
 
 import { ROUTES } from '@/core/config/app';
-import { runBackHandlers } from '@/mobile/platform/native';
+import { goBack, goTab } from '@/mobile/shell/navigation';
 
 /* --------------------------------------------------------------- 顶部标题栏 */
 
@@ -35,14 +34,14 @@ export function MobileHeader({
   large?: boolean;
 }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   return (
     <header
-      className="sticky top-0 z-30"
+      className={`sticky top-0 z-30 ${transparent ? '' : 'm-glass'} m-header`}
       style={{
         paddingTop: 'var(--m-safe-top)',
         background: transparent ? 'transparent' : 'var(--m-bg-a88)',
-        backdropFilter: transparent ? undefined : 'saturate(1.4) blur(14px)',
         borderBottom: transparent ? 'none' : '1px solid var(--m-line)',
       }}
     >
@@ -54,7 +53,7 @@ export function MobileHeader({
           <button
             type="button"
             aria-label="返回"
-            onClick={() => (typeof back === 'function' ? back() : navigate(-1))}
+            onClick={() => (typeof back === 'function' ? back() : goBack(navigate, pathname))}
             className="m-press -ml-1 flex h-11 w-11 items-center justify-center rounded-full"
             style={{ color: 'var(--m-ink)' }}
           >
@@ -144,12 +143,12 @@ function TabIcon({ name, active }: { name: string; active: boolean }) {
 
 function BottomTabs() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40"
+      className="fixed inset-x-0 bottom-0 z-40 m-glass"
       style={{
         background: 'var(--m-bg-a92)',
-        backdropFilter: 'saturate(1.4) blur(16px)',
         borderTop: '1px solid var(--m-line)',
         paddingBottom: 'var(--m-safe-bottom)',
       }}
@@ -162,6 +161,8 @@ function BottomTabs() {
             <NavLink
               key={tab.to}
               to={tab.to}
+              replace
+              onClick={(event) => handleTabClick(event, tab.to, pathname, navigate)}
               className="m-press relative flex flex-1 flex-col items-center justify-center gap-0.5"
               style={{ height: 'var(--m-tabbar-h)', textDecoration: 'none' }}
               aria-current={active ? 'page' : undefined}
@@ -181,6 +182,26 @@ function BottomTabs() {
   );
 }
 
+/**
+ * 点标签栏绝不堆历史：已经是当前标签（或它的子页）就什么都不做，
+ * 换标签用 replace —— 否则「主页→项目→照片→我的」之后按返回会退回到照片，用户不理解。
+ */
+function handleTabClick(
+  event: MouseEvent<HTMLAnchorElement>,
+  to: string,
+  pathname: string,
+  navigate: NavigateFunction,
+) {
+  if (pathname === to) {
+    event.preventDefault();
+    return;
+  }
+  // 修饰键/新窗口交给浏览器
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  goTab(navigate, to, pathname);
+}
+
 /* --------------------------------------------------------------- 壳 */
 
 export function AppFrame({
@@ -191,35 +212,13 @@ export function AppFrame({
   /** 全屏页面（工作台、翻页预览、排版台里的大图编辑）不要底栏 */
   tabs?: boolean;
 }) {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const pathRef = useRef(location.pathname);
-  pathRef.current = location.pathname;
-
-  // 安卓返回键：先让页面消费（关抽屉/退全屏），再退一页，最后退出应用
-  useEffect(() => {
-    let handle: { remove: () => void } | undefined;
-    void App.addListener('backButton', () => {
-      if (runBackHandlers()) return;
-      const segments = pathRef.current.split('/').filter(Boolean);
-      // 根页面（四个标签页）上按返回 = 退出应用，与原生习惯一致
-      const rootPaths = ['home', 'projects', 'gallery', 'settings'];
-      if (segments.length <= 1 && rootPaths.includes(segments[0] ?? '')) {
-        void App.exitApp();
-        return;
-      }
-      navigate(-1);
-    }).then((listener) => {
-      handle = listener;
-    });
-    return () => handle?.remove();
-  }, [navigate]);
-
+  // 安卓返回键统一在 App 层（useAppBackBridge）挂一次：
+  // 这里曾经每条路由变化都 addListener/remove，嵌套 Routes 下反复重挂，
+  // 而且三个全屏路由根本不经过这里 —— 那是「返回键没反应/直接退出」的主因。
   return (
     <div
-      className="min-h-dvh"
+      className="m-app-frame"
       style={{
-        background: 'var(--m-bg)',
         paddingBottom: tabs ? 'calc(var(--m-tabbar-h) + var(--m-safe-bottom))' : 0,
       }}
     >

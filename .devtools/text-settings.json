@@ -1,0 +1,30 @@
+{
+  "hash": "#/settings",
+  "versions": [],
+  "firstLines": [
+    "设置",
+    "DeepSeek · deepseek-flash",
+    "模型与密钥",
+    "服务商",
+    "DeepSeek · https://api.deepseek.com",
+    "API Key",
+    "尚未配置，生成前需要填写",
+    "温度与输出",
+    "温度 0.70 · 最多 2048 token · 推理关闭",
+    "生成风格",
+    "标题写法",
+    "就地命名 · 就地起名，不套公式",
+    "标题字数",
+    "2–8 字",
+    "叙事口吻",
+    "照片随笔",
+    "篇幅",
+    "中（120–200 字）",
+    "评分引擎",
+    "AI 主观判断",
+    "AI",
+    "本地"
+  ],
+  "hasM": true,
+  "hasDesktopOnly": false
+}

@@ -95,7 +95,9 @@ import type {
 import { ExportDialog } from '@/mobile/components/export-dialog';
 import { ListRow, PhotoTile, SectionTitle, StatCell } from '@/mobile/components/common';
 import { MobileHeader, PageBottom } from '@/mobile/shell/app-frame';
+import { useMobileBack } from '@/mobile/shell/use-mobile-back';
 import { successFeedback, tapFeedback } from '@/mobile/platform/native';
+import { readAdvice } from '@/mobile/support/advice';
 import { loadSettings } from '@/mobile/support/app-settings';
 import { Icon } from '@/mobile/ui/icons';
 import {
@@ -149,6 +151,8 @@ const UPLOAD_STAGE_LABELS: Record<UploadStage, string> = {
 
 const SCORE_PRESETS = [80, 70, 60];
 const SMART_PRESETS = [6, 9, 12, 18];
+/** 工作台一屏先摆多少张卡；滚到底部再续一屏 */
+const GRID_PAGE = 24;
 
 interface UploadItem {
   id: string;
@@ -503,9 +507,9 @@ function PhotoEditorSheet({
                 </div>
               ))}
             </div>
-            {analysis?.scoreAdvice && analysis.scoreAdvice.length > 0 ? (
+            {readAdvice(analysis?.scoreAdvice).length > 0 ? (
               <ul className="mt-2 space-y-1">
-                {analysis.scoreAdvice.map((line, index) => (
+                {readAdvice(analysis?.scoreAdvice).map((line, index) => (
                   <li key={`${line}-${index}`} className="text-[12px] leading-relaxed" style={{ color: 'var(--m-ink-2)' }}>
                     · {line}
                   </li>
@@ -942,6 +946,38 @@ export function WorkbenchPage(): React.ReactElement {
     () => sortPhotos(filterPhotos(photos, effectiveFilter, { chapterOf }), sortId),
     [photos, effectiveFilter, chapterOf, sortId],
   );
+
+  // 照片多的时候不再一次把几十上百张卡全挂上去：
+  // 每张卡都是一个 <img>＋若干内联样式，安卓 WebView 上 100 张就是几百个合成层，
+  // 滚动时每一帧都要重新算布局，红米 8A 那种机器会掉到十几帧。
+  // 先摆 24 张，滚到哨兵再续 —— 用户看到的顺序与张数都不变，只是晚一点生成。
+  const [visibleCount, setVisibleCount] = useState(GRID_PAGE);
+  const gridSentinelRef = useRef<HTMLDivElement | null>(null);
+  const shownPhotos = useMemo(
+    () => (filteredPhotos.length <= visibleCount ? filteredPhotos : filteredPhotos.slice(0, visibleCount)),
+    [filteredPhotos, visibleCount],
+  );
+  const hasMorePhotos = filteredPhotos.length > shownPhotos.length;
+
+  // 换筛选/排序/列数就从第一屏重新开始
+  useEffect(() => {
+    setVisibleCount(GRID_PAGE);
+  }, [filteredPhotos]);
+
+  useEffect(() => {
+    const node = gridSentinelRef.current;
+    if (!node || !hasMorePhotos) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((prev) => prev + GRID_PAGE);
+        }
+      },
+      { rootMargin: '320px 0px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMorePhotos, shownPhotos.length]);
 
   const visibleSelectedCount = useMemo(() => filteredPhotos.filter((photo) => photo.selected).length, [filteredPhotos]);
   const generatedSelectedCount = useMemo(
@@ -1896,6 +1932,86 @@ export function WorkbenchPage(): React.ReactElement {
     setAnchorId(null);
   }, []);
 
+  // 返回键：先关最上层的弹层/多选，再退页面。原来这一层完全没接返回键，
+  // 弹层开着按返回会直接退回项目列表，用户以为自己点到别的地方了。
+  useMobileBack(
+    () => {
+      if (regenConfirm) {
+        setRegenConfirm(null);
+        return true;
+      }
+      if (deleteMode) {
+        setDeleteMode(null);
+        return true;
+      }
+      if (editingId) {
+        setEditingId(null);
+        return true;
+      }
+      if (clinicOpen) {
+        setClinicOpen(false);
+        return true;
+      }
+      if (chapterCreateOpen) {
+        setChapterCreateOpen(false);
+        return true;
+      }
+      if (chapterOpen) {
+        setChapterOpen(false);
+        return true;
+      }
+      if (batchTagsOpen) {
+        setBatchTagsOpen(false);
+        return true;
+      }
+      if (renameOpen) {
+        setRenameOpen(false);
+        return true;
+      }
+      if (exportOpen) {
+        setExportOpen(false);
+        return true;
+      }
+      if (headerMenuOpen) {
+        setHeaderMenuOpen(false);
+        return true;
+      }
+      if (moreOpen) {
+        setMoreOpen(false);
+        return true;
+      }
+      if (sortOpen) {
+        setSortOpen(false);
+        return true;
+      }
+      if (filterOpen) {
+        setFilterOpen(false);
+        return true;
+      }
+      if (selectMode) {
+        exitSelect();
+        return true;
+      }
+      return false;
+    },
+    Boolean(
+      regenConfirm ||
+        deleteMode ||
+        editingId ||
+        clinicOpen ||
+        chapterCreateOpen ||
+        chapterOpen ||
+        batchTagsOpen ||
+        renameOpen ||
+        exportOpen ||
+        headerMenuOpen ||
+        moreOpen ||
+        sortOpen ||
+        filterOpen ||
+        selectMode,
+    ),
+  );
+
   const openEditor = useCallback((id: string) => {
     if (suppressClickRef.current) {
       suppressClickRef.current = false;
@@ -2171,7 +2287,7 @@ export function WorkbenchPage(): React.ReactElement {
             />
           ) : (
             <div className="grid gap-2 px-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-              {filteredPhotos.map((photo) => (
+              {shownPhotos.map((photo) => (
                 <div key={photo.id} className="flex flex-col gap-1">
                   <LongPressTile
                     photo={photo}
@@ -2193,6 +2309,18 @@ export function WorkbenchPage(): React.ReactElement {
                   </div>
                 </div>
               ))}
+              {hasMorePhotos ? (
+                <div ref={gridSentinelRef} className="col-span-full pt-1">
+                  <Button
+                    block
+                    variant="quiet"
+                    icon={<Icon.chevronDown size={16} />}
+                    onClick={() => setVisibleCount((prev) => prev + GRID_PAGE)}
+                  >
+                    还有 {filteredPhotos.length - shownPhotos.length} 张，继续往下看
+                  </Button>
+                </div>
+              ) : null}
             </div>
           )}
         </div>

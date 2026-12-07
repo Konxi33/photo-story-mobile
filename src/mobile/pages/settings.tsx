@@ -7,13 +7,14 @@
 //
 // 手机端删掉了桌面专属项（重载界面、开发者工具、导出目录、卸载、检查更新 exe 之类），
 // 因为这里根本没有一个能被这些东西影响的桌面进程。
+// 唯一补回来的是「检查更新」：手机版自己从 Gitee 拉新版 APK 并调起系统安装器。
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import {
   AI_PRESETS,
-  APP_VERSION,
+  APP_VERSION_LABEL,
   DEFAULT_AI_BASE_URL,
   DEFAULT_AI_MODEL,
   DEFAULT_AI_PROVIDER,
@@ -43,6 +44,8 @@ import { clampMaxTokens, getPublicConfig, readAiConfig, testConnection, writeAiC
 import type { AiConfigInternal } from '@/core/lib/ai/server';
 import { FRAME_PRESETS } from '@/core/lib/export/frame';
 import { DEFAULT_MOTION, MOTION_LEVELS, applyMotion } from '@/core/lib/motion-prefs';
+import { detectPerfMode, readPerfPreference, setPerfMode } from '@/mobile/support/perf';
+import type { PerfMode } from '@/mobile/support/perf';
 import { clamp } from '@/core/lib/utils';
 import type {
   AiConfigPublic,
@@ -77,6 +80,7 @@ import {
   useToast,
 } from '@/mobile/ui';
 import { CardGroup } from '@/mobile/components/common';
+import { AutoCheckToggle, UpdateSheet, useUpdateBadge } from '@/mobile/components/update-sheet';
 import { applyAppearance, readAppearance, resolveDark } from '@/mobile/support/appearance';
 import { broadcastSettings, useAppSettings } from '@/mobile/support/app-settings';
 
@@ -102,6 +106,19 @@ const AI_EDGES = [512, 768, 1024, 1280, 1600] as const;
 type FullSheet = 'model' | 'style' | 'params' | null;
 type Picker = 'motion' | 'frame' | 'preview' | 'aiEdge' | 'start' | null;
 
+/** 上次检查更新距今多久，写成人话（设置页「检查更新」行的说明） */
+function describeCheckedAt(timestamp: number): string {
+  const diff = Date.now() - timestamp;
+  if (!Number.isFinite(diff) || diff < 0) return '刚刚';
+  const minute = 60 * 1000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+  if (diff < minute) return '刚刚';
+  if (diff < hour) return `${Math.floor(diff / minute)} 分钟前`;
+  if (diff < day) return `${Math.floor(diff / hour)} 小时前`;
+  return `${Math.floor(diff / day)} 天前`;
+}
+
 /** 模型抽屉里的草稿：全屏抽屉关闭后再点开要能回到已保存的值 */
 interface ModelDraft {
   provider: AiProvider;
@@ -123,6 +140,8 @@ export function SettingsPage() {
   const [ai, setAi] = useState<AiConfigPublic | null>(null);
   const [sheet, setSheet] = useState<FullSheet>(null);
   const [picker, setPicker] = useState<Picker>(null);
+  const [updateOpen, setUpdateOpen] = useState(false);
+  const badge = useUpdateBadge();
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -156,6 +175,11 @@ export function SettingsPage() {
   const narrativeStyle = settings.narrativeStyle ?? 'essay';
   const storyLength = settings.storyLength ?? 'medium';
   const defaultFrame: FrameStyle = settings.defaultFrame ?? 'none';
+
+  // 流畅度：'auto' 表示没手动设过，值交给自动判定
+  const [perfChoice, setPerfChoice] = useState<PerfMode | 'auto'>(() => readPerfPreference() ?? 'auto');
+  const detectedMode = useMemo(() => detectPerfMode(), []);
+  const perfMode: PerfMode | 'auto' = perfChoice === 'auto' ? detectedMode : perfChoice;
 
   const loadAi = useCallback(async (): Promise<void> => {
     try {
@@ -591,6 +615,36 @@ export function SettingsPage() {
           />
         </CardGroup>
 
+        <CardGroup title="流畅度">
+          <SettingRow
+            title="界面渲染"
+            description={
+              perfMode === 'smooth'
+                ? '流畅优先：关掉毛玻璃与位移动画，滚动更省力（老机器建议留这个）'
+                : '精致优先：保留毛玻璃与位移动画'
+            }
+            control={
+              <Segmented
+                value={perfChoice}
+                onChange={(next) => {
+                  setPerfChoice(next);
+                  setPerfMode(next);
+                }}
+                options={[
+                  { value: 'auto', label: '自动' },
+                  { value: 'pretty', label: '精致' },
+                  { value: 'smooth', label: '流畅' },
+                ]}
+              />
+            }
+          />
+          <SettingRow
+            title="自动判断依据"
+            description={`这台手机判成了「${detectedMode === 'smooth' ? '流畅优先' : '精致优先'}」。自动档看 CPU 核数、内存、系统「减少动效」偏好和几帧的真实耗时。`}
+            last
+          />
+        </CardGroup>
+
         <CardGroup title="照片与导出">
           <SettingRow
             title="上传时压缩"
@@ -666,12 +720,32 @@ export function SettingsPage() {
         <CardGroup title="关于">
           <SettingRow
             title="版本"
-            description="照片故事 · Android 版"
+            description="照片故事 · 安卓版 · 内测线"
             control={
               <span className="m-num text-[13.5px]" style={{ color: 'var(--m-ink-2)' }}>
-                {APP_VERSION}
+                {APP_VERSION_LABEL}
               </span>
             }
+          />
+          <SettingRow
+            title="检查更新"
+            description={
+              badge.hasUpdate
+                ? `发现 ${badge.latestLabel ?? '新版本'}，点开看看`
+                : badge.checkedAt
+                  ? `上次检查 ${describeCheckedAt(badge.checkedAt)}`
+                  : '看看 Gitee 上有没有新版'
+            }
+            control={
+              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {badge.hasUpdate ? <Chip tone="copper">有新版本</Chip> : null}
+                <span className="m-num text-[13.5px]" style={{ color: 'var(--m-ink-2)' }}>
+                  当前 {APP_VERSION_LABEL}
+                </span>
+                <Icon.chevronRight size={16} color="var(--m-ink-3)" />
+              </span>
+            }
+            onClick={() => setUpdateOpen(true)}
           />
           <SettingRow
             title="回收站"
@@ -696,9 +770,9 @@ export function SettingsPage() {
             onClick={() => setPicker('start')}
           />
           <SettingRow
-            title="自动检查更新"
-            description="手机版暂不支持自动更新"
-            control={<Toggle checked={false} disabled label="自动检查更新" onChange={() => undefined} />}
+            title="启动时自动检查更新"
+            description={badge.auto ? '开机 24 小时内查过一次就不再打扰' : '关掉后只能自己点「检查更新」'}
+            control={<AutoCheckToggle />}
           />
           <SettingRow
             title="数据存放"
@@ -713,6 +787,9 @@ export function SettingsPage() {
       </main>
 
       <PageBottom extra={8} />
+
+      {/* ---------------------------------------------------- 检查更新（Gitee） */}
+      <UpdateSheet open={updateOpen} onClose={() => setUpdateOpen(false)} />
 
       {/* ---------------------------------------------------- 模型与密钥 */}
       <Sheet

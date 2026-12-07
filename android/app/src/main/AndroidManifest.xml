@@ -61,6 +61,12 @@
          仅 Android 12 及以下的老机型在用系统文件选择器时给一条读权限，装的时候不弹窗。 -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
+    <!-- 自己更新自己：从 Gitee 下载新版 APK 后调起系统安装器。
+         Android 8 起这条权限只是「可以申请」；真正能不能装还取决于用户在
+         「安装未知应用」里对本应用的勾选（运行时由 UpdateInstaller.canInstall() 判断）。
+         Android 6/7 上它不生效，那两版走的是全局「未知来源」开关。 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- 相机可选：只在用户从「拍照」入口加照片时才会用到 -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="true" />

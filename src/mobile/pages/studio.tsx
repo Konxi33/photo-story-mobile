@@ -1,4 +1,4 @@
-﻿// 排版台（手机版）。
+// 排版台（手机版）。
 //
 // 电脑版是「12×24 网格画布 + 344px 右栏 + 指针拖拽 + 快捷键」的桌面工作台，
 // 手机屏幕塞不下三栏，直接缩小会让格子和手柄小到点不中。所以这里保留功能、
@@ -50,6 +50,8 @@ import {
 } from '@/core/lib/export/layout-store';
 import type { ExportSettings, Photo, PhotoAnalysis } from '@/core/types/domain';
 import { MobileHeader, PageBottom } from '@/mobile/shell/app-frame';
+import { goBack } from '@/mobile/shell/navigation';
+import { useMobileBack } from '@/mobile/shell/use-mobile-back';
 import { useAssetUrl } from '@/mobile/support/asset-url';
 import {
   Button,
@@ -1203,11 +1205,53 @@ export function StudioPage() {
     [pageIndex, pages],
   );
 
+  // 返回键先关最上层：弹层开着的时候不要退页面（原来按返回会直接把排版台关掉，
+  // 编辑到一半的版面还没保存，这就是「不知道该怎么返回」的一部分）。
+  // 必须放在下面两个提前 return 之前，否则 loading/空态与正常态之间 hook 数量不一致。
+  useMobileBack(
+    () => {
+      if (planToDelete) {
+        setPlanToDelete(null);
+        return true;
+      }
+      if (copySheet) {
+        setCopySheet(false);
+        return true;
+      }
+      if (editionSelect) {
+        setEditionSelect(false);
+        return true;
+      }
+      if (previewOpen) {
+        setPreviewOpen(false);
+        return true;
+      }
+      if (pageSheet) {
+        setPageSheet(false);
+        return true;
+      }
+      if (toolboxSheet) {
+        setToolboxSheet(false);
+        return true;
+      }
+      if (presetSheet) {
+        setPresetSheet(false);
+        return true;
+      }
+      if (selected) {
+        setSelected(null);
+        return true;
+      }
+      return false;
+    },
+    Boolean(planToDelete || copySheet || editionSelect || previewOpen || pageSheet || toolboxSheet || presetSheet || selected),
+  );
+
   /* ------------------------------------------------------------------ 视图 */
 
   if (loading) {
     return (
-      <div className="flex min-h-dvh items-center justify-center" style={{ background: 'var(--m-bg)' }}>
+      <div className="m-app-frame flex items-center justify-center">
         <Spinner />
       </div>
     );
@@ -1215,7 +1259,7 @@ export function StudioPage() {
 
   if (!edition || !settings) {
     return (
-      <div className="flex min-h-dvh flex-col" style={{ background: 'var(--m-bg)' }}>
+      <div className="m-app-frame flex flex-col">
         <MobileHeader back title="排版台" />
         <EmptyState
           icon={<Icon.layout size={30} />}
@@ -1235,11 +1279,11 @@ export function StudioPage() {
     saveState === 'saving' ? '保存中…' : saveState === 'saved' ? '已自动保存' : '改动会存进项目';
 
   return (
-    <div className="flex min-h-dvh flex-col" style={{ background: 'var(--m-bg)' }}>
+    <div className="m-app-frame flex flex-col">
       <MobileHeader
         back={() => {
           flushPending();
-          navigate(-1);
+          goBack(navigate, `/studio/${projectId}`);
         }}
         title="排版台"
         subtitle={projectName ? `${projectName} · ${layoutName}` : layoutName}
@@ -1395,10 +1439,9 @@ export function StudioPage() {
 
       {/* 底部操作条：三个入口，替代桌面右栏 */}
       <div
-        className="sticky bottom-0 z-20 mt-2 flex items-center gap-1 px-3"
+        className="m-glass sticky bottom-0 z-20 mt-2 flex items-center gap-1 px-3"
         style={{
           background: 'var(--m-bg-a92)',
-          backdropFilter: 'saturate(1.4) blur(12px)',
           borderTop: '1px solid var(--m-line)',
           paddingBottom: 6,
           paddingTop: 6,

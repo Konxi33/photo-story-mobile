@@ -37,12 +37,15 @@ async function readSvg(name) {
   return fs.readFile(file).then((buffer) => buffer.toString('utf8'));
 }
 
-/** SVG 里如果写了 width/height，sharp 会按那个尺寸渲染；这里强制铺满目标像素 */
+/**
+ * SVG 里如果写了 width/height，sharp 会按那个尺寸渲染；这里强制铺满目标像素。
+ * 注意：不能顺手把 viewBox 也改成 1024 —— 小尺寸专用图是 64 单位的坐标系，
+ * 改了 viewBox 等于把图形缩到画布的 1/16，sharp 直接报 bad dimensions。
+ */
 function withSize(svg, size) {
   return svg
     .replace(/\swidth="\d+"/, ` width="${size}"`)
-    .replace(/\sheight="\d+"/, ` height="${size}"`)
-    .replace(/viewBox="0 0 \d+ \d+"/, `viewBox="0 0 1024 1024"`);
+    .replace(/\sheight="\d+"/, ` height="${size}"`);
 }
 
 async function writePng(dir, name, svg, size) {
@@ -63,13 +66,18 @@ async function compositeSquare(backgroundSvg, foregroundSvg, size) {
   return sharp(bg).composite([{ input: fg, left: 0, top: 0 }]).png().toBuffer();
 }
 
-/** 圆形图标：先铺背景，再叠前景，最后用圆形遮罩裁一次 */
-async function compositeRound(backgroundSvg, foregroundSvg, size) {
-  const square = await compositeSquare(backgroundSvg, foregroundSvg, size);
+/** 圆形图标：整张方图渲染好后用圆形遮罩裁一次（方图自身已含底色与圆角） */
+async function compositeRound(svg, size) {
+  const square = await sharp(Buffer.from(withSize(svg, size))).resize(size, size).png().toBuffer();
   const mask = Buffer.from(
     `<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="#fff"/></svg>`,
   );
   return sharp(square).composite([{ input: mask, blend: 'dest-in' }]).png().toBuffer();
+}
+
+/** 方形整图（传统图标、网页图标）：直接渲染同一个 SVG */
+async function renderSquare(svg, size) {
+  return sharp(Buffer.from(withSize(svg, size))).resize(size, size).png().toBuffer();
 }
 
 async function main() {
@@ -77,6 +85,11 @@ async function main() {
   const foreground = await readSvg('icon-foreground.svg');
   const background = await readSvg('icon-background.svg');
   const full = await readSvg('icon.svg');
+  // 小尺寸专用图：<= 96px 时用单张照片版，两张叠放在这个尺寸会糊成灰团
+  const small = await readSvg('icon-source-small.svg');
+
+  /** 传统方图按尺寸选图：小的用单张照版，大的用两张叠放版 */
+  const squareSvgFor = (size) => (size <= 96 ? small : full);
 
   // 1. 自适应图标前景（直接放 108dp 画布）
   for (const [density, size] of Object.entries(FOREGROUND_SIZES)) {
@@ -88,14 +101,14 @@ async function main() {
     await writePng(path.join(RES, density), 'ic_launcher_background.png', background, size);
   }
 
-  // 3. 传统方图 / 圆形图标
+  // 3. 传统方图 / 圆形图标（整张图含自己的圆角底，不叠前景，避免小尺寸糊掉）
   for (const [density, size] of Object.entries(LEGACY_SIZES)) {
     const dir = path.join(RES, density);
     await fs.mkdir(dir, { recursive: true });
-
-    const square = await compositeSquare(background, foreground, Math.round(size * 1.0));
+    const svg = squareSvgFor(size);
+    const square = await sharp(Buffer.from(withSize(svg, size))).resize(size, size).png().toBuffer();
     await fs.writeFile(path.join(dir, 'ic_launcher.png'), square);
-    await fs.writeFile(path.join(dir, 'ic_launcher_round.png'), await compositeRound(background, foreground, size));
+    await fs.writeFile(path.join(dir, 'ic_launcher_round.png'), await compositeRound(svg, size));
   }
 
   // 4. 自适应图标 XML（Android 8+）
@@ -119,17 +132,16 @@ async function main() {
   // 6. 网页图标（PWA / 调试用）
   const publicDir = path.join(ROOT, 'public');
   await fs.mkdir(publicDir, { recursive: true });
-  const appIcon = await compositeSquare(background, foreground, 512);
-  await fs.writeFile(path.join(publicDir, 'app-icon.png'), appIcon);
-  await fs.writeFile(path.join(publicDir, 'favicon.png'), await compositeSquare(background, foreground, 64));
+  await fs.writeFile(path.join(publicDir, 'app-icon.png'), await renderSquare(full, 512));
+  await fs.writeFile(path.join(publicDir, 'favicon.png'), await renderSquare(small, 64));
   await fs.writeFile(path.join(publicDir, 'icon.svg'), full);
 
-  // 7. 预览图：一行放方图 / 圆图 / 自适应遮罩效果（圆、方、超椭圆近似）
+  // 7. 预览图：上排方图、下排圆图，尺寸从小到大（含 48px 这种小尺寸看糊不糊）
   const previews = await Promise.all(
     [48, 72, 96, 144, 192].map(async (size) => ({
       size,
-      square: await compositeSquare(background, foreground, size),
-      round: await compositeRound(background, foreground, size),
+      square: await renderSquare(squareSvgFor(size), size),
+      round: await compositeRound(squareSvgFor(size), size),
     })),
   );
   const gap = 24;

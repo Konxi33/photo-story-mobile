@@ -7,7 +7,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 
-import { APP_VERSION } from '@/core/config/app';
+import { APP_VERSION, APP_VERSION_LABEL } from '@/core/config/app';
 import { CHANGELOGS } from '@/core/config/changelogs';
 import type { ChangelogEntry } from '@/core/config/changelogs';
 import { isChangelogOpen, setChangelogOpen } from '@/core/lib/changelog-expansion';
@@ -19,6 +19,7 @@ import {
 } from '@/core/lib/changelog-view';
 import type { TextSegment } from '@/core/lib/changelog-view';
 import { MobileHeader, PageBottom } from '@/mobile/shell/app-frame';
+import { useMobileBack } from '@/mobile/shell/use-mobile-back';
 import { Icon } from '@/mobile/ui/icons';
 import { Button, EmptyState, IconButton, Toggle } from '@/mobile/ui';
 
@@ -28,6 +29,12 @@ const searchInputStyle: CSSProperties = {
   borderRadius: 'var(--m-r-sm)',
 };
 
+// 手机版版本号末尾带 m（0.1.1.0.m），用来和电脑版区分。老的三段号不加，
+// 因为 0.1.0 那会儿还没有这个约定，硬加会改掉历史记录里的写法。
+function versionText(version: string): string {
+  return version.split('.').length >= 4 ? `${version}.m` : version;
+}
+
 export function ChangelogPage() {
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -36,6 +43,15 @@ export function ChangelogPage() {
   const [overrides, setOverrides] = useState<Map<string, boolean>>(new Map());
   /** 非搜索状态下的展开集合；默认展开当前版本 */
   const [open, setOpen] = useState<Set<string>>(() => new Set([latestVersionInitial()]));
+
+  // 搜索框开着时返回先关搜索，不要退出页面
+  useMobileBack(() => {
+    if (searchOpen) {
+      setSearchOpen(false);
+      return true;
+    }
+    return false;
+  }, searchOpen);
 
   const latestVersion = useMemo(() => {
     const matched = CHANGELOGS.find((entry) => entry.version === APP_VERSION);
@@ -116,7 +132,7 @@ export function ChangelogPage() {
       <MobileHeader
         title="更新日志"
         back
-        subtitle={searching ? `${shown.length} 个版本命中` : `当前 ${APP_VERSION}`}
+        subtitle={searching ? `${shown.length} 个版本命中` : `当前 ${APP_VERSION_LABEL}`}
         actions={
           <IconButton
             label={searchOpen ? '收起搜索' : '搜索'}
@@ -282,7 +298,7 @@ function VersionBlock({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="m-num text-[15px] font-semibold" style={{ color: 'var(--m-ink)' }}>
-              v{entry.version}
+              v{versionText(entry.version)}
             </span>
             {latest && (
               <span
