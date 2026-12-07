@@ -15,6 +15,7 @@ import { autoChapters, cleanChapters, readBook, type BookChapter } from '@/core/
 import { PhotoRepository, ProjectRepository } from '@/core/lib/db';
 import { formatExifLine } from '@/core/lib/image/exif';
 import type { Photo } from '@/core/types/domain';
+import { RatioBox } from '@/mobile/components/common';
 import { useAssetUrl } from '@/mobile/support/asset-url';
 import { goBack } from '@/mobile/shell/navigation';
 import { Button, Spinner, useToast } from '@/mobile/ui';
@@ -467,9 +468,9 @@ function OverviewThumb({ photoId, index, title }: { photoId: string; index: numb
   const url = useAssetUrl(photoId, 'preview');
   return (
     <figure className="grid gap-1">
-      <div style={{ aspectRatio: '3 / 2', overflow: 'hidden', borderRadius: 4, background: 'rgba(255,255,255,0.06)' }}>
+      <RatioBox ratio="3 / 2" style={{ borderRadius: 4, background: 'rgba(255,255,255,0.06)' }}>
         {url ? <img src={url} alt={title} className="m-photo" loading="lazy" decoding="async" /> : null}
-      </div>
+      </RatioBox>
       <figcaption className="m-num truncate text-center text-[9px]" style={{ color: 'rgba(255,255,255,0.5)' }}>
         {pad2(index)} · {title}
       </figcaption>

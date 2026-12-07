@@ -7,6 +7,7 @@
 // 手机上没人会去别处确认「存过没有」。返回键先 flush 再退，避免改完立刻按返回丢改动。
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App } from '@capacitor/app';
 
@@ -911,13 +912,13 @@ function PoolPicker({  ids,
             type="button"
             onClick={() => onToggle(id)}
             aria-pressed={active}
-            className="m-press relative overflow-hidden"
+            className="m-press m-arbox relative overflow-hidden"
             style={{
-              aspectRatio: '1 / 1',
+              ['--m-ar' as string]: '100%',
               borderRadius: 'var(--m-r-sm)',
               background: 'var(--m-surface-2)',
               border: active ? '2px solid var(--m-copper)' : '1px solid var(--m-line)',
-            }}
+            } as CSSProperties}
           >
             {urls[id] ? <img src={urls[id]} alt="" className="m-photo" loading="lazy" decoding="async" /> : null}
             <span

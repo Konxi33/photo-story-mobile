@@ -4,4 +4,10 @@
     <string name="title_activity_main">照片故事</string>
     <string name="package_name">com.konxi.photostory</string>
     <string name="custom_url_scheme">com.konxi.photostory</string>
+    <string name="sc_new_short">新建项目</string>
+    <string name="sc_new_long">新建一个照片项目</string>
+    <string name="sc_score_short">给照片评分</string>
+    <string name="sc_score_long">打开评分页，给照片打分</string>
+    <string name="sc_compat_short">兼容性自检</string>
+    <string name="sc_compat_long">看看这台手机有没有兼容问题</string>
 </resources>

@@ -411,6 +411,57 @@ body {
   background: var(--m-surface-2);
 }
 
+/*
+ * 比例盒：用 padding-top 百分比撑高，替代 CSS aspect-ratio。
+ * aspect-ratio 要 Chrome 88，安卓 6~8 出厂 WebView 是 6x/7x，属性不认识时
+ * 整条样式被丢弃 → 盒子高度塌成 0 → 照片和项目封面直接消失。
+ * padding 的百分比永远按父元素宽度算，所以 --m-ar 直接写百分比即可。
+ */
+.m-ratio {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+}
+.m-ratio::before {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 0;
+  padding-top: var(--m-ar, 75%);
+}
+.m-ratio-in {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+/*
+ * 同上，但用在本身就是按钮/卡片的元素上（不能套一层 div）。
+ * 元素自己 position:relative，::before 撑出高度，直接子级的 .m-photo 铺满。
+ */
+.m-arbox {
+  position: relative;
+}
+.m-arbox::before {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 0;
+  padding-top: var(--m-ar, 100%);
+}
+.m-arbox > .m-photo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
 /* 文本截断 */
 .m-clamp-1,
 .m-clamp-2,

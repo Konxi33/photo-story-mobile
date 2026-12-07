@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  长按桌面图标弹出的快捷入口。
+  只有在 Android 7.1（API 25）以上、且桌面支持的情况下才会显示；
+  写在这里是安全的，老系统直接忽略这个文件。
+
+  链接用 photostory://goto?to=<编码后的路由>，MainActivity 里解析后交给 JS。
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <shortcut
+        android:shortcutId="new_project"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/sc_new_short"
+        android:shortcutLongLabel="@string/sc_new_long"
+        android:icon="@drawable/ic_shortcut_camera">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="photostory://goto?to=%2Fprojects%3Fnew%3D1"
+            android:targetPackage="com.konxi.photostory"
+            android:targetClass="com.konxi.photostory.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="score"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/sc_score_short"
+        android:shortcutLongLabel="@string/sc_score_long"
+        android:icon="@drawable/ic_shortcut_books">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="photostory://goto?to=%2Fscore"
+            android:targetPackage="com.konxi.photostory"
+            android:targetClass="com.konxi.photostory.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="compat"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/sc_compat_short"
+        android:shortcutLongLabel="@string/sc_compat_long"
+        android:icon="@drawable/ic_shortcut_check">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="photostory://goto?to=%2Fcompat"
+            android:targetPackage="com.konxi.photostory"
+            android:targetClass="com.konxi.photostory.MainActivity" />
+    </shortcut>
+
+</shortcuts>

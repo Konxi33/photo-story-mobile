@@ -96,7 +96,7 @@ const TAB_PATHS: Record<string, string[]> = {
   home: [ROUTES.home, '/'],
   projects: [ROUTES.projects, '/projects/', ROUTES.score, ROUTES.review, ROUTES.compare, ROUTES.lab, ROUTES.growth, ROUTES.themes],
   photo: [ROUTES.gallery],
-  me: [ROUTES.settings, ROUTES.trash, ROUTES.changelog],
+  me: [ROUTES.settings, ROUTES.trash, ROUTES.changelog, ROUTES.compat, ROUTES.storage],
 };
 
 function tabActive(icon: string, pathname: string): boolean {
@@ -243,7 +243,7 @@ export function PageBody({
   maxWidth?: number;
   className?: string;
 }) {
-  const style = useMemo(() => ({ maxWidth, marginInline: 'auto' }), [maxWidth]);
+  const style = useMemo(() => ({ maxWidth, marginLeft: 'auto', marginRight: 'auto' }), [maxWidth]);
   return (
     <div className={className} style={style}>
       {children}

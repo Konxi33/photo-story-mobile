@@ -37,7 +37,7 @@ export async function uploadOnePhoto(
 
   try {
     report('decoding');
-    const { bitmap, width, height } = await decodeImageFile(file);
+    const { bitmap, width, height, release } = await decodeImageFile(file);
 
     // 上传策略来自设置页：派生图长边、是否压缩、是否保留原图。
     const settings: Partial<AppSettings> =
@@ -58,7 +58,7 @@ export async function uploadOnePhoto(
         doc: compress ? DOC_IMAGE_EDGES.high : nativeEdge,
       });
     } finally {
-      bitmap.close();
+      release();
     }
 
     const order = await PhotoRepository.nextOrder(projectId);

@@ -16,7 +16,7 @@ import {
   getStoryLength,
 } from '@/core/config/styles';
 import { PHOTO_ERROR_LABELS, ROUTES, STORAGE_KEY_LAST_PROJECT } from '@/core/config/app';
-import { analyzePhotoLocally, analyzePhotoWithDescription, runBatchAnalysis } from '@/core/lib/ai';
+import { analyzePhotoLocally, analyzePhotoWithDescription } from '@/core/lib/ai';
 import { loadAnalyzeStyle } from '@/core/lib/ai/analyze-style';
 import { deriveSceneTitle, isPropLabelTitle } from '@/core/lib/ai/polish';
 import { createChapter, readBook, writeBook, type BookChapter } from '@/core/lib/book/store';
@@ -25,7 +25,6 @@ import { isRegenerable, repairStuckPhotos } from '@/core/lib/db/repair';
 import { recallProject, rememberProject } from '@/core/lib/db/session-cache';
 import { pageHint } from '@/core/lib/export/blocks';
 import { formatAperture, formatShutter } from '@/core/lib/image/exif';
-import { scorePhoto } from '@/core/lib/score/dispatch';
 import { uploadOnePhoto } from '@/core/lib/upload';
 import {
   assignPhotos,
@@ -97,8 +96,18 @@ import { ListRow, PhotoTile, SectionTitle, StatCell } from '@/mobile/components/
 import { MobileHeader, PageBottom } from '@/mobile/shell/app-frame';
 import { useMobileBack } from '@/mobile/shell/use-mobile-back';
 import { successFeedback, tapFeedback } from '@/mobile/platform/native';
+import { setSharedIncomingSink } from '@/mobile/platform/share-in';
 import { readAdvice } from '@/mobile/support/advice';
 import { loadSettings } from '@/mobile/support/app-settings';
+import {
+  getJobSnapshot,
+  scoreOnePhoto,
+  startBatchJob,
+  startScoreJob,
+  stopJob,
+  subscribeJob,
+} from '@/mobile/support/ai-jobs';
+import type { JobSnapshot } from '@/mobile/support/ai-jobs';
 import { Icon } from '@/mobile/ui/icons';
 import {
   Button,
@@ -166,12 +175,6 @@ interface UploadItem {
 interface UndoState {
   ids: string[];
   label: string;
-}
-
-interface PhotoJobProgress {
-  kind: 'batch' | 'regen' | null;
-  done: number;
-  total: number;
 }
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -857,8 +860,6 @@ export function WorkbenchPage(): React.ReactElement {
   const toast = useToast();
 
   const mountedRef = useRef(true);
-  const stopRef = useRef(false);
-  const busyRef = useRef<'batch' | 'regen' | 'score' | null>(null);
   const viewRestoredRef = useRef(false);
   const suppressClickRef = useRef(false);
 
@@ -898,11 +899,16 @@ export function WorkbenchPage(): React.ReactElement {
   const [chapters, setChapters] = useState<BookChapter[]>([]);
   const [genSettings, setGenSettings] = useState<GenSettings>(FALLBACK_GEN_SETTINGS);
 
-  const [job, setJob] = useState<PhotoJobProgress>({ kind: null, done: 0, total: 0 });
-  const [stopping, setStopping] = useState(false);
-  const [scoring, setScoring] = useState(false);
-  const [scoringDone, setScoringDone] = useState(0);
-  const [scoringTotal, setScoringTotal] = useState(0);
+  /**
+   * 批量任务状态在模块级单例里（`@/mobile/support/ai-jobs`）：
+   * 离开工作台任务照跑，回来读快照就接上。这里只留一份镜像给渲染用。
+   */
+  const [job, setJob] = useState<JobSnapshot>(getJobSnapshot);
+  const stopping = job.stopping;
+  const running = job.kind === 'batch' || job.kind === 'regen';
+  const scoring = job.kind === 'score';
+  const scoringDone = scoring ? job.done : 0;
+  const scoringTotal = scoring ? job.total : 0;
   const [undo, setUndo] = useState<UndoState | null>(null);
   const [uploadItems, setUploadItems] = useState<UploadItem[]>([]);
 
@@ -910,6 +916,7 @@ export function WorkbenchPage(): React.ReactElement {
   const uploadRunningRef = useRef(false);
   const uploadSeqRef = useRef(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const undoIdsRef = useRef<string[]>([]);
 
   const editingPhoto = useMemo(() => photos.find((photo) => photo.id === editingId) ?? null, [editingId, photos]);
@@ -998,7 +1005,6 @@ export function WorkbenchPage(): React.ReactElement {
   );
   const projectTags = useMemo(() => collectTags(photos), [photos]);
 
-  const running = job.kind !== null;
   const chapterTargets = useMemo(() => {
     const selected = photos.filter((photo) => photo.selected).map((photo) => photo.id);
     if (selected.length > 0) return selected;
@@ -1012,9 +1018,12 @@ export function WorkbenchPage(): React.ReactElement {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      stopRef.current = true;
+      // 注意：这里**不能**停批量任务。任务在 ai-jobs 单例里跑，
+      // 用户返回项目列表只是想看看别的，不该把整批打断。
     };
   }, []);
+
+  /** 订阅全局任务进度：本页只是镜像；任务在别的页面跑时回来也能接上 */
 
   const reloadPhotos = useCallback(async () => {
     try {
@@ -1024,6 +1033,33 @@ export function WorkbenchPage(): React.ReactElement {
       /* 保留本地状态，等下一次刷新 */
     }
   }, [projectId]);
+
+  useEffect(() => {
+    setJob(getJobSnapshot());
+    const unsubscribe = subscribeJob((next, event) => {
+      if (!mountedRef.current) return;
+      setJob(next);
+      if (event.type === 'start') {
+        const id = event.photoId;
+        setPhotos((prev) => prev.map((photo) => (photo.id === id ? { ...photo, status: 'processing' } : photo)));
+      } else if (event.type === 'success' || event.type === 'error') {
+        const id = event.photoId;
+        const fallback: Photo['status'] = event.type === 'success' ? 'success' : 'failed';
+        setPhotos((prev) =>
+          prev.map((photo) =>
+            photo.id === id ? (event.photo ?? { ...photo, status: fallback }) : photo,
+          ),
+        );
+      } else if (event.type === 'scored' && event.photo) {
+        const scored = event.photo;
+        setPhotos((prev) => prev.map((photo) => (photo.id === scored.id ? scored : photo)));
+      } else if (event.type === 'finish') {
+        // 任务可能在别的页面跑完，本页列表还是旧的
+        void reloadPhotos();
+      }
+    });
+    return unsubscribe;
+  }, [reloadPhotos]);
 
   const reloadChapters = useCallback(async () => {
     try {
@@ -1249,26 +1285,80 @@ export function WorkbenchPage(): React.ReactElement {
     fileInputRef.current?.click();
   }, []);
 
+  /** 拍照：单独的 input 带 capture，安卓会直接开相机 */
+  const openCamera = useCallback(() => {
+    tapFeedback();
+    cameraInputRef.current?.click();
+  }, []);
+
+  // 从相册「分享到照片故事」送进来的图：工作台挂载期间直接接住
+  useEffect(() => {
+    const detach = setSharedIncomingSink((files) => {
+      enqueueFiles(files);
+    });
+    return detach;
+  }, [enqueueFiles]);
+
   /* ---------------------------------------------------------- 生成与评分 */
 
   const handleBatchGenerate = useCallback(async () => {
-    if (busyRef.current) {
-      toast('正在生成，先等这一批跑完', '同时跑两批会让请求翻倍，也更难停');
-      return;
-    }
     const targets = photos.filter((photo) => photo.selected && isRegenerable(photo));
     if (targets.length === 0) {
       toast('没有待处理的照片', '请先选择未处理或失败的照片');
       return;
     }
-    busyRef.current = 'batch';
-    stopRef.current = false;
-    setStopping(false);
-    setJob({ kind: 'batch', done: 0, total: targets.length });
     const startedAt = Date.now();
-    try {
-      const summary = await runBatchAnalysis({
-        photos: targets,
+    const run = startBatchJob({
+      projectId,
+      kind: 'batch',
+      photos: targets,
+      concurrency: genSettings.concurrency,
+      maxRetries: genSettings.maxRetries,
+      timeoutMs: genSettings.timeoutMs,
+      style: {
+        titleStyle: genSettings.titleStyle,
+        titleRange: genSettings.titleRange,
+        narrativeStyle: genSettings.narrativeStyle,
+        storyLength: genSettings.storyLength,
+        existingTitles: photos
+          .map((photo) => photo.analysis?.title)
+          .filter((title): title is string => Boolean(title)),
+        pageHint: project ? pageHint(project.exportSettings) : undefined,
+      },
+    });
+    if (!run) {
+      toast('正在生成，先等这一批跑完', '同时跑两批会让请求翻倍，也更难停');
+      return;
+    }
+    const outcome = await run;
+    await reloadPhotos();
+    if (!outcome) return;
+    const seconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+    if (outcome.error) {
+      toast('批量生成中断', errorMessage(outcome.error, '已经写好的部分都保留着'), 'bad');
+      return;
+    }
+    const summary = outcome.summary;
+    if (!summary) return;
+    if (summary.canceled > 0) {
+      toast(`已停止：成功 ${summary.succeeded} / 失败 ${summary.failed}`, `${summary.canceled} 张未开始处理`);
+    } else {
+      toast(
+        `生成完成：成功 ${summary.succeeded} / 失败 ${summary.failed}`,
+        `耗时 ${seconds} 秒`,
+        summary.failed > 0 ? 'info' : 'good',
+      );
+    }
+    if (summary.succeeded > 0) successFeedback();
+  }, [genSettings, photos, project, projectId, reloadPhotos, toast]);
+
+  const runRegenerate = useCallback(
+    async (plan: RegeneratePlan) => {
+      setRegenConfirm(null);
+      const run = startBatchJob({
+        projectId,
+        kind: 'regen',
+        photos: plan.targets,
         concurrency: genSettings.concurrency,
         maxRetries: genSettings.maxRetries,
         timeoutMs: genSettings.timeoutMs,
@@ -1277,126 +1367,40 @@ export function WorkbenchPage(): React.ReactElement {
           titleRange: genSettings.titleRange,
           narrativeStyle: genSettings.narrativeStyle,
           storyLength: genSettings.storyLength,
-          existingTitles: photos
-            .map((photo) => photo.analysis?.title)
-            .filter((title): title is string => Boolean(title)),
+          existingTitles: plan.existingTitles,
           pageHint: project ? pageHint(project.exportSettings) : undefined,
         },
-        onPhotoStart: (id) => {
-          if (!mountedRef.current) return;
-          setPhotos((prev) => prev.map((photo) => (photo.id === id ? { ...photo, status: 'processing' } : photo)));
-        },
-        onPhotoSuccess: (id, _result, persisted) => {
-          if (!mountedRef.current) return;
-          if (persisted) setPhotos((prev) => prev.map((photo) => (photo.id === id ? persisted : photo)));
-          else setPhotos((prev) => prev.map((photo) => (photo.id === id ? { ...photo, status: 'success' } : photo)));
-          setJob((prev) => ({ ...prev, done: prev.done + 1 }));
-        },
-        onPhotoError: (id, _error, persisted) => {
-          if (!mountedRef.current) return;
-          if (persisted) setPhotos((prev) => prev.map((photo) => (photo.id === id ? persisted : photo)));
-          else setPhotos((prev) => prev.map((photo) => (photo.id === id ? { ...photo, status: 'failed' } : photo)));
-          setJob((prev) => ({ ...prev, done: prev.done + 1 }));
-        },
-        shouldStop: () => stopRef.current,
       });
+      if (!run) {
+        toast('正在生成，先等这一批跑完', '同时跑两批会让请求翻倍，也更难停');
+        return;
+      }
+      const outcome = await run;
       await reloadPhotos();
-      const seconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+      if (!outcome) return;
+      if (outcome.error) {
+        toast('重新生成中断', errorMessage(outcome.error, '已经写好的部分都保留着'), 'bad');
+        return;
+      }
+      const summary = outcome.summary;
+      if (!summary) return;
       if (summary.canceled > 0) {
         toast(`已停止：成功 ${summary.succeeded} / 失败 ${summary.failed}`, `${summary.canceled} 张未开始处理`);
       } else {
         toast(
-          `生成完成：成功 ${summary.succeeded} / 失败 ${summary.failed}`,
-          `耗时 ${seconds} 秒`,
+          `重新生成完成：成功 ${summary.succeeded} / 失败 ${summary.failed}`,
+          summary.failed > 0 ? '失败的可以单独重试' : '文字都是新写的',
           summary.failed > 0 ? 'info' : 'good',
         );
       }
       if (summary.succeeded > 0) successFeedback();
-    } catch (error) {
-      toast('批量生成中断', errorMessage(error, '已经写好的部分都保留着'), 'bad');
-      await reloadPhotos();
-    } finally {
-      if (busyRef.current === 'batch') busyRef.current = null;
-      if (mountedRef.current) {
-        setJob({ kind: null, done: 0, total: 0 });
-        setStopping(false);
-      }
-    }
-  }, [genSettings, photos, project, reloadPhotos, toast]);
-
-  const runRegenerate = useCallback(
-    async (plan: RegeneratePlan) => {
-      if (busyRef.current) {
-        toast('正在生成，先等这一批跑完', '同时跑两批会让请求翻倍，也更难停');
-        return;
-      }
-      busyRef.current = 'regen';
-      stopRef.current = false;
-      setStopping(false);
-      setRegenConfirm(null);
-      setJob({ kind: 'regen', done: 0, total: plan.targets.length });
-      try {
-        const summary = await runBatchAnalysis({
-          photos: plan.targets,
-          concurrency: genSettings.concurrency,
-          maxRetries: genSettings.maxRetries,
-          timeoutMs: genSettings.timeoutMs,
-          style: {
-            titleStyle: genSettings.titleStyle,
-            titleRange: genSettings.titleRange,
-            narrativeStyle: genSettings.narrativeStyle,
-            storyLength: genSettings.storyLength,
-            existingTitles: plan.existingTitles,
-            pageHint: project ? pageHint(project.exportSettings) : undefined,
-          },
-          onPhotoStart: (id) => {
-            if (!mountedRef.current) return;
-            setPhotos((prev) => prev.map((photo) => (photo.id === id ? { ...photo, status: 'processing' } : photo)));
-          },
-          onPhotoSuccess: (id, _result, persisted) => {
-            if (!mountedRef.current) return;
-            if (persisted) setPhotos((prev) => prev.map((photo) => (photo.id === id ? persisted : photo)));
-            else setPhotos((prev) => prev.map((photo) => (photo.id === id ? { ...photo, status: 'success' } : photo)));
-            setJob((prev) => ({ ...prev, done: prev.done + 1 }));
-          },
-          onPhotoError: (id, _error, persisted) => {
-            if (!mountedRef.current) return;
-            if (persisted) setPhotos((prev) => prev.map((photo) => (photo.id === id ? persisted : photo)));
-            else setPhotos((prev) => prev.map((photo) => (photo.id === id ? { ...photo, status: 'failed' } : photo)));
-            setJob((prev) => ({ ...prev, done: prev.done + 1 }));
-          },
-          shouldStop: () => stopRef.current,
-        });
-        await reloadPhotos();
-        if (summary.canceled > 0) {
-          toast(`已停止：成功 ${summary.succeeded} / 失败 ${summary.failed}`, `${summary.canceled} 张未开始处理`);
-        } else {
-          toast(
-            `重新生成完成：成功 ${summary.succeeded} / 失败 ${summary.failed}`,
-            summary.failed > 0 ? '失败的可以单独重试' : '文字都是新写的',
-            summary.failed > 0 ? 'info' : 'good',
-          );
-        }
-        if (summary.succeeded > 0) successFeedback();
-      } catch (error) {
-        toast('重新生成中断', errorMessage(error, '已经写好的部分都保留着'), 'bad');
-        await reloadPhotos();
-      } finally {
-        if (busyRef.current === 'regen') busyRef.current = null;
-        if (mountedRef.current) {
-          setJob({ kind: null, done: 0, total: 0 });
-          setStopping(false);
-        }
-      }
     },
-    [genSettings, project, reloadPhotos, toast],
+    [genSettings, project, projectId, reloadPhotos, toast],
   );
 
   const handleStop = useCallback(() => {
-    if (!busyRef.current) return;
-    stopRef.current = true;
-    setStopping(true);
-    toast('正在停止…', '已在处理的照片会完成本次请求');
+    if (!stopJob()) return;
+    toast('正在停止…', '已在处理的照片会完成本次请求，剩下的不会开始');
   }, [toast]);
 
   const handleRegenerateSelected = useCallback(() => {
@@ -1449,76 +1453,43 @@ export function WorkbenchPage(): React.ReactElement {
         toast('这张照片还没有文字内容', '请先「重新生成」，再评分');
         return false;
       }
-      try {
-        const asset = await AssetRepository.get(id, 'ai');
-        if (!asset) throw new Error('找不到这张照片的识别用图');
-        const result = await scorePhoto(id, asset.blob, asset.mime);
-        if (!result.ok) {
-          toast('评分失败', PHOTO_ERROR_LABELS[result.error.code] ?? result.error.message, 'bad');
-          return false;
-        }
-        // 串行评分期间用户可能已经改过这张；必须重读后合并，不能拿列表里的旧对象覆盖。
-        const fresh = await PhotoRepository.get(id);
-        const base = fresh?.analysis ?? target.analysis;
-        const updated = await PhotoRepository.update(id, {
-          analysis: { ...base, score: result.score, scoreAdvice: result.scoreAdvice },
-        });
-        if (mountedRef.current) {
-          setPhotos((prev) => prev.map((photo) => (photo.id === id ? updated : photo)));
-        }
-        return true;
-      } catch (error) {
-        toast('评分失败', errorMessage(error, '请再试一次'), 'bad');
+      const { photo, error } = await scoreOnePhoto(id);
+      if (!photo) {
+        toast('评分失败', error ? (PHOTO_ERROR_LABELS[error.code] ?? error.message) : '请再试一次', 'bad');
         return false;
       }
+      if (mountedRef.current) {
+        setPhotos((prev) => prev.map((item) => (item.id === id ? photo : item)));
+      }
+      return true;
     },
     [photos, toast],
   );
 
   const handleBatchScore = useCallback(async () => {
-    if (busyRef.current) {
-      toast('正在生成，先等这一批跑完', '评分和生成同时跑会把请求挤爆');
-      return;
-    }
     const targets = photos.filter((photo) => photo.status === 'success' && photo.analysis && !photo.analysis.score);
     if (targets.length === 0) {
       toast('没有需要评分的照片', '已生成的照片都已有评分');
       return;
     }
-    busyRef.current = 'score';
-    stopRef.current = false;
-    setScoring(true);
-    setScoringDone(0);
-    setScoringTotal(targets.length);
-    let done = 0;
-    let scored = 0;
-    let stopped = false;
-    try {
-      for (const photo of targets) {
-        if (stopRef.current || !mountedRef.current) {
-          stopped = true;
-          break;
-        }
-        const ok = await handleScore(photo.id);
-        done += 1;
-        if (mountedRef.current) setScoringDone(done);
-        if (ok) {
-          scored += 1;
-          successFeedback();
-          toast(`评分 ${done}/${targets.length}`, photo.fileName, 'good');
-        }
-      }
-      if (stopped) toast('已停止评分', `已补 ${scored} 张，剩下的没动`);
-      else toast('评分完成', `共处理 ${done} 张，成功 ${scored} 张`, 'good');
-    } finally {
-      if (busyRef.current === 'score') busyRef.current = null;
-      if (mountedRef.current) {
-        setScoring(false);
-        setScoringDone(0);
-        setScoringTotal(0);
-      }
+    const run = startScoreJob(
+      projectId,
+      targets.map((photo) => photo.id),
+    );
+    if (!run) {
+      toast('还有任务在跑', '评分和生成同时跑会把请求挤爆，等它结束再补');
+      return;
     }
-  }, [handleScore, photos, toast]);
+    const result = await run;
+    if (!result) return;
+    if (result.canceled) {
+      toast('已停止评分', `已补 ${result.scored} 张，剩下的没动`);
+    } else if (result.failed > 0) {
+      toast('评分完成', `共处理 ${result.total} 张，成功 ${result.scored} 张，失败 ${result.failed} 张`, 'info');
+    } else {
+      toast('评分完成', `共补 ${result.scored} 张`, 'good');
+    }
+  }, [photos, projectId, toast]);
 
   /* ---------------------------------------------------------- 单张操作 */
 
@@ -2145,39 +2116,79 @@ export function WorkbenchPage(): React.ReactElement {
           </div>
         </div>
 
-        {/* 加照片 */}
+        {/* 加照片：拍照 / 从相册选 两条路都走通 */}
         <div className="px-4 pt-3">
-          <button
-            type="button"
-            onClick={openFilePicker}
-            className="m-press flex w-full items-center gap-3 rounded-[var(--m-r-md)] px-4 py-3.5 text-left"
-            style={{
-              background: 'var(--m-copper-soft)',
-              border: '1px dashed var(--m-copper)',
-              minHeight: 64,
-            }}
-          >
-            <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-              style={{ background: 'var(--m-copper)', color: '#fff' }}
+          <div className="flex gap-2.5">
+            <button
+              type="button"
+              onClick={openCamera}
+              className="m-press flex min-w-0 flex-1 items-center gap-2.5 rounded-[var(--m-r-md)] px-3.5 py-3 text-left"
+              style={{ background: 'var(--m-surface)', border: '1px solid var(--m-line)', minHeight: 60 }}
             >
-              <Icon.plus size={20} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-medium" style={{ color: 'var(--m-ink)' }}>
-                加照片
+              <span
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                style={{ background: 'var(--m-copper-soft)', color: 'var(--m-copper-ink)' }}
+              >
+                <Icon.camera size={18} />
               </span>
-              <span className="mt-0.5 block text-[11px]" style={{ color: 'var(--m-ink-2)' }}>
-                可一次选多张，安卓会打开相册或文件管理器
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13.5px] font-medium" style={{ color: 'var(--m-ink)' }}>
+                  拍一张
+                </span>
+                <span className="mt-0.5 block truncate text-[11px]" style={{ color: 'var(--m-ink-3)' }}>
+                  打开相机
+                </span>
               </span>
-            </span>
-            <Icon.upload size={18} style={{ color: 'var(--m-copper-ink)' }} />
-          </button>
+            </button>
+
+            <button
+              type="button"
+              onClick={openFilePicker}
+              className="m-press flex min-w-0 flex-1 items-center gap-2.5 rounded-[var(--m-r-md)] px-3.5 py-3 text-left"
+              style={{
+                background: 'var(--m-copper-soft)',
+                border: '1px dashed var(--m-copper)',
+                minHeight: 60,
+              }}
+            >
+              <span
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                style={{ background: 'var(--m-copper)', color: '#fff' }}
+              >
+                <Icon.plus size={18} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13.5px] font-medium" style={{ color: 'var(--m-ink)' }}>
+                  从相册加
+                </span>
+                <span className="mt-0.5 block truncate text-[11px]" style={{ color: 'var(--m-ink-2)' }}>
+                  可一次选多张
+                </span>
+              </span>
+            </button>
+          </div>
+
+          <p className="mt-2 px-1 text-[11px] leading-[1.6]" style={{ color: 'var(--m-ink-3)' }}>
+            在相册里选中照片后点「分享 → 照片故事」，也能直接加进来。
+          </p>
+
           <input
             ref={fileInputRef}
             type="file"
             accept="image/*"
             multiple
+            className="hidden"
+            onChange={(event) => {
+              const files = event.target.files ? Array.from(event.target.files) : [];
+              enqueueFiles(files);
+              event.target.value = '';
+            }}
+          />
+          <input
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
             className="hidden"
             onChange={(event) => {
               const files = event.target.files ? Array.from(event.target.files) : [];

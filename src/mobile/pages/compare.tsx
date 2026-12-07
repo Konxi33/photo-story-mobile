@@ -23,7 +23,7 @@ import {
   useToast,
 } from '@/mobile/ui';
 import { Icon } from '@/mobile/ui/icons';
-import { SectionTitle } from '@/mobile/components/common';
+import { RatioBox, SectionTitle } from '@/mobile/components/common';
 import { tapFeedback } from '@/mobile/platform/native';
 import { useAssetUrl } from '@/mobile/support/asset-url';
 
@@ -408,7 +408,7 @@ function DuelCard({ photo, onPick }: { photo: Photo; onPick: () => void }) {
       className="m-press relative block w-full overflow-hidden text-left"
       style={{ borderRadius: 'var(--m-r-md)', background: 'var(--m-surface-2)' }}
     >
-      <div style={{ aspectRatio: '4 / 3' }}>
+      <RatioBox ratio="4 / 3">
         {url ? (
           <img src={url} alt={title} className="m-photo" />
         ) : (
@@ -416,7 +416,7 @@ function DuelCard({ photo, onPick }: { photo: Photo; onPick: () => void }) {
             <Spinner size={18} />
           </div>
         )}
-      </div>
+      </RatioBox>
       {/* 图片上压字一律加暗层，否则浅色照片上的白字读不清 */}
       <div
         className="absolute inset-x-0 bottom-0 p-3"
@@ -552,9 +552,9 @@ function DetailImage({ photoId }: { photoId: string }) {
   const url = useAssetUrl(photoId, 'original');
   return (
     <div className="overflow-hidden" style={{ borderRadius: 'var(--m-r-sm)', background: 'var(--m-surface-2)' }}>
-      <div style={{ aspectRatio: '4 / 3' }}>
+      <RatioBox ratio="4 / 3">
         {url ? <img src={url} alt="" className="m-photo" /> : <div className="h-full w-full" />}
-      </div>
+      </RatioBox>
     </div>
   );
 }

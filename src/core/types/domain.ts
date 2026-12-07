@@ -397,6 +397,12 @@ export interface AppSettings {
   themeMode?: ThemeMode;
   /** 0.3.4：字体方案 */
   fontFamily?: FontFamily;
+  /**
+   * 0.1.2.0：应用内字号（百分比，100 = 标准）。
+   * 不跟系统字体缩放走 —— 系统缩放会把整页放大、卡片撑破；
+   * 这里只放大文字（安卓侧走 WebView 的 textZoom），布局不动。
+   */
+  textZoom?: number;
   hoverLift?: boolean;
   gallerySort?: 'added' | 'taken';
   gallerySortDir?: 'asc' | 'desc';
@@ -404,8 +410,7 @@ export interface AppSettings {
   /** 0.3.6：照片库是否显示日期分组 */
   galleryShowDates?: boolean;
   /** 0.3.6：左侧功能栏模式 */
-  sidebarMode?: 'always' | 'hover';
-  /** 0.4.0：常驻模式下折叠为图标栏 */
+  sidebarMode?: 'always' | 'hover';  /** 0.4.0：常驻模式下折叠为图标栏 */
   sidebarCollapsed?: boolean;
   /** 0.4.0：评分引擎，ai=模型主观，local=本地像素 */
   scoreEngine?: 'ai' | 'local';

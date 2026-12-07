@@ -19,8 +19,11 @@ import type { ProjectSummary } from '@/core/types/domain';
 import { MobileHeader, PageBottom } from '@/mobile/shell/app-frame';
 import { Icon } from '@/mobile/ui/icons';
 import { Button, Spinner, useToast } from '@/mobile/ui';
-import { ProjectCard, SectionTitle } from '@/mobile/components/common';
+import { ProjectCard, RatioBox, SectionTitle } from '@/mobile/components/common';
 import { useAssetUrl } from '@/mobile/support/asset-url';
+
+/** 占用超过配额的这个比例就提醒一次；手机备份/导出时会临时翻倍，留早了反而烦 */
+const STORAGE_WARN_RATIO = 0.85;
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -54,6 +57,9 @@ export function HomePage() {
   const recent = projects.filter((item) => item.id !== last?.id).slice(0, 4);
   const totalPhotos = projects.reduce((sum, item) => sum + item.photoCount, 0);
   const totalWritten = projects.reduce((sum, item) => sum + item.successCount, 0);
+  // 空间告警只在真的接近上限时出现：手机一旦写满，连数据库都打不开
+  const usedRatio = usage && usage.quota > 0 ? usage.usage / usage.quota : 0;
+  const lowStorage = usedRatio >= STORAGE_WARN_RATIO;
 
   return (
     <>
@@ -68,6 +74,33 @@ export function HomePage() {
           <>
             {/* 继续上次：这一屏最重要的动作，给足尺寸 */}
             {last ? <ContinueCard project={last} onOpen={() => navigate(ROUTES.project(last.id))} /> : <WelcomeCard onStart={() => navigate(ROUTES.projects)} />}
+
+            {lowStorage && (
+              <div className="mt-3 px-4">
+                <button
+                  type="button"
+                  onClick={() => navigate(ROUTES.storage)}
+                  className="m-press flex w-full items-start gap-2.5 p-3 text-left"
+                  style={{
+                    background: 'var(--m-warn-a16)',
+                    border: '1px solid var(--m-warn)',
+                    borderRadius: 'var(--m-r-sm)',
+                  }}
+                >
+                  <span className="mt-0.5 shrink-0" style={{ color: 'var(--m-warn)' }}>
+                    <Icon.warning size={17} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-medium" style={{ color: 'var(--m-ink)' }}>
+                      存储快满了（已用 {Math.round(usedRatio * 100)}%）
+                    </span>
+                    <span className="mt-0.5 block text-[11.5px] leading-snug" style={{ color: 'var(--m-ink-2)' }}>
+                      手机写满之后连项目都打不开。点这里清回收站、清残留图片。
+                    </span>
+                  </span>
+                </button>
+              </div>
+            )}
 
             <div className="mt-5">
               <SectionTitle title="开始" hint="最常用的四件事" />
@@ -179,7 +212,7 @@ function ContinueCard({ project, onOpen }: { project: ProjectSummary; onOpen: ()
         className="m-press relative block w-full overflow-hidden text-left"
         style={{ borderRadius: 'var(--m-r-lg)', boxShadow: 'var(--m-shadow-2)' }}
       >
-        <div style={{ aspectRatio: '16 / 10', background: 'var(--m-surface-2)' }}>
+        <RatioBox ratio="16 / 10" style={{ background: 'var(--m-surface-2)' }}>
           {onPhoto ? (
             <img src={url ?? undefined} alt="" className="m-photo" />
           ) : (
@@ -193,7 +226,7 @@ function ContinueCard({ project, onOpen }: { project: ProjectSummary; onOpen: ()
               <Icon.book size={40} />
             </div>
           )}
-        </div>
+        </RatioBox>
         {/* 图片上的文字必须压一层暗，否则浅色照片上完全看不清 */}
         <div
           className="absolute inset-0 flex flex-col justify-end p-4"

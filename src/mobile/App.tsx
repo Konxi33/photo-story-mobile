@@ -1,13 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 
 import { applyAppearance, readAppearance, systemPrefersDark } from '@/mobile/support/appearance';
 import { initPerfMode } from '@/mobile/support/perf';
 import { initNativeShell, isNative } from '@/mobile/platform/native';
+import { setRouteHandler, setSharedOrphanHandler, startShareInWatcher } from '@/mobile/platform/share-in';
+import { applyTextZoom } from '@/mobile/platform/screen';
+import { loadSettings } from '@/mobile/support/app-settings';
 import { UpdateWatcher } from '@/mobile/components/update-sheet';
+import { JobPill } from '@/mobile/components/job-pill';
 import { AppFrame } from '@/mobile/shell/app-frame';
 import { useAppBackBridge } from '@/mobile/shell/use-mobile-back';
 import { consumePopNavigation } from '@/mobile/shell/navigation';
+import { ErrorBoundary, installGlobalErrorTrap } from '@/mobile/shell/error-boundary';
 
 import { HomePage } from '@/mobile/pages/home';
 import { ProjectsPage } from '@/mobile/pages/projects';
@@ -25,6 +30,8 @@ import { LabPage } from '@/mobile/pages/lab';
 import { ThemesPage } from '@/mobile/pages/themes';
 import { TrashPage } from '@/mobile/pages/trash';
 import { ChangelogPage } from '@/mobile/pages/changelog';
+import { CompatPage } from '@/mobile/pages/compat';
+import { StoragePage } from '@/mobile/pages/storage';
 import { NotFoundPage } from '@/mobile/pages/not-found';
 
 /**
@@ -54,35 +61,67 @@ function ScrollToTop() {
   return null;
 }
 
+/**
+ * 给每一页套一层错误边界：某页里的组件抛错时只有那一页显示错误卡，
+ * 底栏、返回、以及正在后台跑的批量任务都不受影响。
+ * 用 pathname 作 resetKey —— 用户返回或换个页面，上一页的错误自动清掉。
+ */
+function Guarded({ label, children }: { label: string; children: React.ReactNode }) {
+  const { pathname } = useLocation();
+  return (
+    <ErrorBoundary label={label} resetKey={pathname}>
+      {children}
+    </ErrorBoundary>
+  );
+}
+
 /** 路由都在这里挂；返回桥必须在 Router 内、只挂一次 */
 function AppRoutes() {
   useAppBackBridge();
+  const navigate = useNavigate();
+
+  // 从相册「分享到照片故事」进来的图，但用户当时没停在工作台：
+  // 工作台接不住，就带他到项目页，让他挑一个项目（图会先存在缓冲里）。
+  useEffect(() => {
+    setSharedOrphanHandler(() => {
+      navigate('/projects', { replace: true });
+    });
+    // 桌面快捷方式 / photostory:// 深链带来的目标页
+    setRouteHandler((route) => navigate(route, { replace: true }));
+    return () => {
+      setSharedOrphanHandler(null);
+      setRouteHandler(null);
+    };
+  }, [navigate]);
+
   return (
     <Routes>
       {/* 全屏页：不要底部标签栏（返回键由 App 层统一管，不在这里挂监听） */}
-      <Route path="/projects/:projectId" element={<WorkbenchPage />} />
-      <Route path="/studio/:projectId" element={<StudioPage />} />
-      <Route path="/flip/:projectId" element={<FlipPage />} />
+      <Route path="/projects/:projectId" element={<Guarded label="workbench"><WorkbenchPage /></Guarded>} />
+      <Route path="/studio/:projectId" element={<Guarded label="studio"><StudioPage /></Guarded>} />
+      <Route path="/flip/:projectId" element={<Guarded label="flip"><FlipPage /></Guarded>} />
 
       <Route
         path="*"
         element={
           <AppFrame>
             <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/home" element={<HomePage />} />
-              <Route path="/projects" element={<ProjectsPage />} />
-              <Route path="/gallery" element={<GalleryPage />} />
-              <Route path="/score" element={<ScorePage />} />
-              <Route path="/review" element={<ReviewPage />} />
-              <Route path="/book" element={<BookPage />} />
-              <Route path="/compare" element={<ComparePage />} />
-              <Route path="/growth" element={<GrowthPage />} />
-              <Route path="/lab" element={<LabPage />} />
-              <Route path="/themes" element={<ThemesPage />} />
-              <Route path="/trash" element={<TrashPage />} />
-              <Route path="/changelog" element={<ChangelogPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/" element={<Guarded label="home"><HomePage /></Guarded>} />
+              <Route path="/home" element={<Guarded label="home"><HomePage /></Guarded>} />
+              <Route path="/projects" element={<Guarded label="projects"><ProjectsPage /></Guarded>} />
+              <Route path="/gallery" element={<Guarded label="gallery"><GalleryPage /></Guarded>} />
+              <Route path="/score" element={<Guarded label="score"><ScorePage /></Guarded>} />
+              <Route path="/review" element={<Guarded label="review"><ReviewPage /></Guarded>} />
+              <Route path="/book" element={<Guarded label="book"><BookPage /></Guarded>} />
+              <Route path="/compare" element={<Guarded label="compare"><ComparePage /></Guarded>} />
+              <Route path="/growth" element={<Guarded label="growth"><GrowthPage /></Guarded>} />
+              <Route path="/lab" element={<Guarded label="lab"><LabPage /></Guarded>} />
+              <Route path="/themes" element={<Guarded label="themes"><ThemesPage /></Guarded>} />
+              <Route path="/trash" element={<Guarded label="trash"><TrashPage /></Guarded>} />
+              <Route path="/changelog" element={<Guarded label="changelog"><ChangelogPage /></Guarded>} />
+              <Route path="/compat" element={<Guarded label="compat"><CompatPage /></Guarded>} />
+              <Route path="/storage" element={<Guarded label="storage"><StoragePage /></Guarded>} />
+              <Route path="/settings" element={<Guarded label="settings"><SettingsPage /></Guarded>} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </AppFrame>
@@ -100,16 +139,33 @@ export function App() {
     initPerfMode();
     applyAppearance(readAppearance());
     void initNativeShell().finally(() => setReady(true));
+    // 接收「分享到照片故事」送进来的图（安卓 SEND intent）
+    startShareInWatcher();
+    // 异步里抛出的错 React 边界接不住，统一记一笔，供「兼容性自检」页查看
+    const stopTrap = installGlobalErrorTrap();
 
     // 跟随系统明暗：只有 themeMode==='system' 时才响应
-    if (!window.matchMedia) return;
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    // （老内核没有 matchMedia.addEventListener，退回 addListener）
+    const media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
     const listener = (): void => {
       const appearance = readAppearance();
       if (appearance.themeMode === 'system') applyAppearance(appearance);
     };
-    media.addEventListener('change', listener);
-    return () => media.removeEventListener('change', listener);
+    if (!media) {
+      return () => stopTrap();
+    }
+    if (typeof media.addEventListener === 'function') {
+      media.addEventListener('change', listener);
+      return () => {
+        media.removeEventListener('change', listener);
+        stopTrap();
+      };
+    }
+    media.addListener(listener);
+    return () => {
+      media.removeListener(listener);
+      stopTrap();
+    };
   }, []);
 
   // 浏览器里调试时也应用一次，避免深色系统的手机打开是浅色
@@ -118,6 +174,20 @@ export function App() {
     if (readAppearance().themeMode === 'system' && systemPrefersDark()) {
       applyAppearance(readAppearance());
     }
+  }, []);
+
+  // 应用内字号：启动时按存的值设一次（安卓侧走 WebView textZoom，只放大文字）
+  useEffect(() => {
+    let alive = true;
+    void loadSettings()
+      .then((stored) => {
+        if (!alive) return;
+        void applyTextZoom(stored.textZoom ?? 100);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
   }, []);
 
   if (!ready) {
@@ -136,6 +206,7 @@ export function App() {
       <UpdateWatcher />
       <ScrollToTop />
       <AppRoutes />
+      <JobPill />
     </>
   );
 }

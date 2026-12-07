@@ -54,6 +54,7 @@ import type {
   Project,
 } from '@/core/types/domain';
 import { ListRow, SectionTitle } from '@/mobile/components/common';
+import { setKeepAwake } from '@/mobile/platform/screen';
 import { useAppSettings, loadSettings } from '@/mobile/support/app-settings';
 import {
   Button,
@@ -682,6 +683,10 @@ export function ExportDialog({ open, project, photos, onClose }: ExportDialogPro
     setAuditReport(null);
     setAuditError(null);
 
+    // 导出可能跑一两分钟，中途自动锁屏会把活掐掉（小米/OPPO 尤其爱在息屏后冻结）。
+    // 这里只在真的开始导出时点亮常亮，结束后无条件还原。
+    void setKeepAwake(true);
+
     const output: RunRow[] = [];
     try {
       // 每个格式各写自己那份 editions[format]，这样一次导多个也不会互相顶掉。
@@ -726,6 +731,7 @@ export function ExportDialog({ open, project, photos, onClose }: ExportDialogPro
       }
     } finally {
       busyRef.current = false;
+      void setKeepAwake(false);
       setBusy(false);
       setRunStep(null);
       setProgress(null);

@@ -83,6 +83,7 @@ import { CardGroup } from '@/mobile/components/common';
 import { AutoCheckToggle, UpdateSheet, useUpdateBadge } from '@/mobile/components/update-sheet';
 import { applyAppearance, readAppearance, resolveDark } from '@/mobile/support/appearance';
 import { broadcastSettings, useAppSettings } from '@/mobile/support/app-settings';
+import { FONT_SCALES, applyTextZoom } from '@/mobile/platform/screen';
 
 const PROVIDER_LABEL: Record<AiProvider, string> = {
   deepseek: 'DeepSeek',
@@ -169,6 +170,7 @@ export function SettingsPage() {
 
   const themeMode: ThemeMode = settings.themeMode ?? 'system';
   const fontFamily: FontFamily = settings.fontFamily ?? 'round';
+  const textZoom = settings.textZoom ?? 100;
   const motionLevel: MotionLevel = (settings.motion ?? DEFAULT_MOTION).level;
   const titleRange = clampTitleRange(settings.titleRange);
   const titleStyle = settings.titleStyle ?? 'scene';
@@ -590,6 +592,31 @@ export function SettingsPage() {
             }
           />
           <SettingRow
+            title="文字大小"
+            description={
+              textZoom === 100
+                ? '标准。调大只放大文字、卡片尺寸不变；系统「字体大小」不会影响这里'
+                : `已放大到 ${textZoom}%，只放大文字，布局不会挤`
+            }
+            control={
+              <div style={{ width: 168 }}>
+                <Segmented
+                  size="sm"
+                  value={String(textZoom)}
+                  options={FONT_SCALES.map((size) => ({
+                    value: String(size),
+                    label: size === 100 ? '标准' : `${size}%`,
+                  }))}
+                  onChange={(next) => {
+                    const zoom = Number(next);
+                    void savePatch({ textZoom: zoom }, 'appearance');
+                    void applyTextZoom(zoom);
+                  }}
+                />
+              </div>
+            }
+          />
+          <SettingRow
             title="玻璃质感"
             description="顶栏与弹层用半透明模糊，低端机开着会掉帧"
             control={
@@ -748,10 +775,22 @@ export function SettingsPage() {
             onClick={() => setUpdateOpen(true)}
           />
           <SettingRow
+            title="存储与备份"
+            description="看空间被什么占了；换手机时一键搬走全部项目与照片"
+            control={chevron}
+            onClick={() => navigate(ROUTES.storage)}
+          />
+          <SettingRow
             title="回收站"
             description="删掉的照片先放这里，彻底删除才真的从手机里抹掉"
             control={chevron}
             onClick={() => navigate(ROUTES.trash)}
+          />
+          <SettingRow
+            title="兼容性自检"
+            description="看看这台手机的内核、绘图、存储有没有问题，出怪事时先来这里"
+            control={chevron}
+            onClick={() => navigate(ROUTES.compat)}
           />
           <SettingRow
             title="更新日志"

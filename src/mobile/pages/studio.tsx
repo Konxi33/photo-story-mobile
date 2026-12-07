@@ -567,6 +567,8 @@ function OverviewPreview({
             key={index}
             style={{
               aspectRatio: '1 / 1',
+              // 老 WebView 不认 aspect-ratio，给个最小高度免得页码方块塌掉
+              minHeight: 14,
               borderRadius: 2,
               background: 'var(--m-surface-2)',
               border: '1px solid var(--m-line)',

@@ -6,6 +6,7 @@
 // 库里存的是 `from-[#1b1b25] to-[#3a2b46]` 这种类名，手机端不跑 tailwind 的任意值，
 // 得自己解析成两个十六进制色，再用在 linear-gradient 上。
 
+import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -13,7 +14,7 @@ import { ROUTES } from '@/core/config/app';
 import { PhotoRepository } from '@/core/lib/db';
 import { matchThemes, suggestTheme, type ThemeMatch } from '@/core/lib/themes/library';
 import type { Photo } from '@/core/types/domain';
-import { SectionTitle } from '@/mobile/components/common';
+import { SectionTitle, RatioBox } from '@/mobile/components/common';
 import { MobileHeader, PageBottom } from '@/mobile/shell/app-frame';
 import { useMobileBack } from '@/mobile/shell/use-mobile-back';
 import { useAssetUrl, useAssetUrls } from '@/mobile/support/asset-url';
@@ -194,12 +195,9 @@ function ThemeCard({ match, onOpen }: { match: ThemeMatch; onOpen: () => void })
         borderRadius: 'var(--m-r-md)',
       }}
     >
-      <div
-        className="relative"
-        style={{
-          aspectRatio: '4 / 3',
-          background: `linear-gradient(140deg, ${from}, ${to})`,
-        }}
+      <RatioBox
+        ratio="4 / 3"
+        style={{ background: `linear-gradient(140deg, ${from}, ${to})` }}
       >
         {cover ? (
           <img
@@ -243,7 +241,7 @@ function ThemeCard({ match, onOpen }: { match: ThemeMatch; onOpen: () => void })
             {theme.tagline}
           </div>
         </div>
-      </div>
+      </RatioBox>
 
       <div className="flex items-center gap-1.5 px-2.5 py-2">
         <span className="m-num text-[11px]" style={{ color: 'var(--m-ink-3)' }}>
@@ -312,12 +310,12 @@ function ThemeDetail({ match, onPreview }: { match: ThemeMatch; onPreview: (phot
                   key={photo.id}
                   type="button"
                   onClick={() => onPreview(photo.id)}
-                  className="m-press relative overflow-hidden"
+                  className="m-press m-arbox relative overflow-hidden"
                   style={{
-                    aspectRatio: '1 / 1',
+                    ['--m-ar' as string]: '100%',
                     borderRadius: 'var(--m-r-xs)',
                     background: 'var(--m-surface-2)',
-                  }}
+                  } as CSSProperties}
                   aria-label={photo.analysis?.title || photo.fileName}
                 >
                   {src ? <img src={src} alt="" className="m-photo" loading="lazy" decoding="async" /> : null}

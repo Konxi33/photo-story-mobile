@@ -3,7 +3,7 @@
 // 单独抽出来的判据是「两个以上页面要用，而且样式必须一致」。
 // 只在一个页面里出现的布局就直接写在那页，不要为了对称硬抽。
 
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { ROUTES } from '@/core/config/app';
@@ -37,6 +37,55 @@ export function SectionTitle({
       {action}
     </div>
   );
+}
+
+/* ------------------------------------------------------------- 比例盒 */
+
+/**
+ * 按宽高比撑高的盒子。
+ *
+ * 不用 CSS `aspect-ratio`：那个属性要 Chrome 88，安卓 6~8 那批机器的系统
+ * WebView 是 6x/7x，属性不认识时整条样式被丢掉，盒子高度塌成 0 —— 照片和
+ * 封面会直接消失。这里用老掉牙但全平台都支持的 padding-top 百分比占位
+ * （padding 的百分比永远按父元素宽度算），子元素绝对定位铺满。
+ */
+export function RatioBox({
+  ratio,
+  className,
+  style,
+  children,
+}: {
+  /** 宽高比，写成 `'4 / 3'` 或数字 1.3333 */
+  ratio: string | number;
+  className?: string;
+  style?: CSSProperties;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      className={'m-ratio' + (className ? ' ' + className : '')}
+      style={{ ['--m-ar' as string]: toPaddingTop(ratio), ...style } as CSSProperties}
+    >
+      <div className="m-ratio-in">{children}</div>
+    </div>
+  );
+}
+
+/** `'4 / 3'` → `'75%'`；数字按「宽 / 高」理解 */
+export function toPaddingTop(ratio: string | number): string {
+  let w = 0;
+  let h = 0;
+  if (typeof ratio === 'number') {
+    w = ratio;
+    h = 1;
+  } else {
+    const parts = ratio.split('/');
+    w = Number(parts[0]);
+    h = Number(parts[1] ?? 1);
+  }
+  if (!isFinite(w) || !isFinite(h) || w <= 0 || h <= 0) return '75%';
+  const pct = (h / w) * 100;
+  return Math.max(1, Math.min(400, pct)).toFixed(4) + '%';
 }
 
 /* ------------------------------------------------------------- 项目卡 */
@@ -77,9 +126,9 @@ export function ProjectCard({
         onClick={() => navigate(ROUTES.project(project.id))}
         className="block w-full text-left"
       >
-        <div style={{ aspectRatio: '4 / 3', overflow: 'hidden' }}>
+        <RatioBox ratio="4 / 3" style={{ overflow: 'hidden' }}>
           <ProjectCover coverPhotoId={project.coverPhotoId} name={project.name} />
-        </div>
+        </RatioBox>
         <div className="p-3">
           <div className="truncate text-[15px] font-semibold" style={{ color: 'var(--m-ink)' }}>
             {project.name}
@@ -154,11 +203,10 @@ export function PhotoTile({
   const score = photo.analysis?.score?.overall;
 
   return (
-    <div
-      className="relative overflow-hidden"
+    <RatioBox
+      ratio={aspect}
       style={{
         width: size === 'auto' ? '100%' : size,
-        aspectRatio: aspect,
         borderRadius: radius ?? 'var(--m-r-sm)',
         background: 'var(--m-surface-2)',
       }}
@@ -224,7 +272,7 @@ export function PhotoTile({
           <Icon.warning size={11} color="#fff" />
         </span>
       )}
-    </div>
+    </RatioBox>
   );
 }
 

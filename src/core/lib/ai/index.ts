@@ -3,3 +3,4 @@
 
 export { analyzePhotoLocally, analyzePhotoWithDescription, scorePhotoLocally } from './client';
 export { runBatchAnalysis, type BatchAnalyzeOptions } from './client-queue';
+export type { BatchRunSummary } from '@/core/types/domain';

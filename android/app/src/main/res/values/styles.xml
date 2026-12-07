@@ -2,7 +2,11 @@
 <resources>
 
     <!-- 基础主题：不要 ActionBar，深浅色都跟着系统（DayNight），
-         否则系统强制深色时闪一下白底再进 App。 -->
+         否则系统强制深色时闪一下白底再进 App。
+
+         注意：带 API 版本要求的属性（禁强制深色 API29、刘海布局 API27）没有写在这里，
+         而是放到 values-v27 / values-v29 的同名主题里 —— 写在基础文件里会被 lint 判成
+         NewApi 让 release 构建失败，写在 vNN 目录里旧系统自然用不到。 -->
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="colorPrimary">@color/colorPrimary</item>
         <item name="colorPrimaryDark">@color/colorPrimaryDark</item>

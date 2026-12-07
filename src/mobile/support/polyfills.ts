@@ -121,6 +121,220 @@ export function polyfillMicrotask(): void {
   };
 }
 
+/** Object.entries / Object.values —— Chrome 54 */
+export function polyfillObjectStatics(): void {
+  if (typeof Object.entries !== 'function') {
+    define(Object, 'entries', function entries(obj: Record<string, unknown>) {
+      const out: [string, unknown][] = [];
+      for (const key in obj) {
+        if (Object.prototype.hasOwnProperty.call(obj, key)) out.push([key, obj[key]]);
+      }
+      return out;
+    });
+  }
+  if (typeof Object.values !== 'function') {
+    define(Object, 'values', function values(obj: Record<string, unknown>) {
+      const out: unknown[] = [];
+      for (const key in obj) {
+        if (Object.prototype.hasOwnProperty.call(obj, key)) out.push(obj[key]);
+      }
+      return out;
+    });
+  }
+}
+
+/** String.prototype.padStart / padEnd —— Chrome 57 */
+export function polyfillStringPad(): void {
+  const proto = String.prototype as unknown as Record<string, unknown>;
+  if (typeof proto['padStart'] !== 'function') {
+    define(proto, 'padStart', function padStart(this: string, length: number, fill?: string) {
+      const target = Math.trunc(length) || 0;
+      const pad = fill === undefined ? ' ' : String(fill);
+      let text = String(this);
+      if (text.length >= target || pad.length === 0) return text;
+      while (text.length < target) text = pad.slice(0, target - text.length) + text;
+      return text;
+    });
+  }
+  if (typeof proto['padEnd'] !== 'function') {
+    define(proto, 'padEnd', function padEnd(this: string, length: number, fill?: string) {
+      const target = Math.trunc(length) || 0;
+      const pad = fill === undefined ? ' ' : String(fill);
+      let text = String(this);
+      if (text.length >= target || pad.length === 0) return text;
+      while (text.length < target) text += pad.slice(0, target - text.length);
+      return text;
+    });
+  }
+}
+
+/** NodeList.prototype.forEach —— Chrome 51；Element.matches —— 老内核用 msMatchesSelector */
+export function polyfillDomBasics(): void {
+  const scope = globalThis as unknown as {
+    NodeList?: { prototype: Record<string, unknown> };
+    Element?: { prototype: Record<string, unknown> };
+  };
+  const listProto = scope.NodeList?.prototype;
+  if (listProto && typeof listProto['forEach'] !== 'function') {
+    define(listProto, 'forEach', function forEach<T>(
+      this: ArrayLike<T>,
+      cb: (value: T, index: number, list: ArrayLike<T>) => void,
+      thisArg?: unknown,
+    ) {
+      for (let i = 0; i < this.length; i += 1) cb.call(thisArg, this[i] as T, i, this);
+    });
+  }
+
+  const element = scope.Element?.prototype;
+  if (element && typeof element['matches'] !== 'function') {
+    const legacy = element['webkitMatchesSelector'] ?? element['msMatchesSelector'];
+    if (typeof legacy === 'function') define(element, 'matches', legacy);
+  }
+  if (element && typeof element['closest'] !== 'function' && typeof element['matches'] === 'function') {
+    define(element, 'closest', function closest(this: Element, selector: string): Element | null {
+      let node: Element | null = this;
+      while (node && node.nodeType === 1) {
+        if (node.matches(selector)) return node;
+        node = node.parentElement;
+      }
+      return null;
+    });
+  }
+}
+
+/**
+ * IntersectionObserver —— Chrome 51。
+ * 工作台、照片库、评分页都靠它做「滚到底再续一批」；没有它这些页面会一次挂满所有照片，
+ * 老机器上直接卡死。降级实现：滚到页面底部附近就把所有剩余项放出来（不追求精准）。
+ */
+export function polyfillIntersectionObserver(): void {
+  if (typeof (globalThis as Record<string, unknown>)['IntersectionObserver'] === 'function') return;
+
+  type Callback = (entries: IntersectionObserverEntry[], observer: unknown) => void;
+
+  class SimpleIntersectionObserver {
+    private readonly callback: Callback;
+    private readonly targets: Element[] = [];
+    private readonly rootMargin: number;
+    private listening = false;
+
+    constructor(callback: Callback, options?: { root?: Element | Document | null; rootMargin?: string }) {
+      this.callback = callback;
+      this.rootMargin = parseRootMargin(options?.rootMargin);
+    }
+
+    observe(target: Element): void {
+      if (this.targets.indexOf(target) >= 0) return;
+      this.targets.push(target);
+      if (!this.listening) {
+        this.listening = true;
+        window.addEventListener('scroll', this.check, { passive: true });
+        window.addEventListener('resize', this.check);
+        setTimeout(this.check, 0);
+      }
+    }
+
+    unobserve(target: Element): void {
+      const index = this.targets.indexOf(target);
+      if (index >= 0) this.targets.splice(index, 1);
+    }
+
+    disconnect(): void {
+      this.targets.length = 0;
+      if (this.listening) {
+        this.listening = false;
+        window.removeEventListener('scroll', this.check);
+        window.removeEventListener('resize', this.check);
+      }
+    }
+
+    takeRecords(): IntersectionObserverEntry[] {
+      return [];
+    }
+
+    private check = (): void => {
+      const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+      const limit = viewportHeight + this.rootMargin;
+      const entries = this.targets
+        .filter((target) => target.isConnected !== false)
+        .map((target) => {
+          const rect = target.getBoundingClientRect();
+          const ratio = rect.bottom < 0 || rect.top > viewportHeight ? 0 : 1;
+          return {
+            target,
+            isIntersecting: rect.top <= limit && rect.bottom >= -this.rootMargin,
+            intersectionRatio: ratio,
+            boundingClientRect: rect,
+            intersectionRect: rect,
+            rootBounds: null,
+            time: Date.now(),
+          } as unknown as IntersectionObserverEntry;
+        });
+      if (entries.length > 0) this.callback(entries, this);
+    };
+  }
+
+  (globalThis as unknown as Record<string, unknown>)['IntersectionObserver'] =
+    SimpleIntersectionObserver;
+}
+
+function parseRootMargin(value?: string): number {
+  if (!value) return 0;
+  const first = value.trim().split(/\s+/)[0] ?? '0px';
+  const px = parseFloat(first);
+  return Number.isFinite(px) ? px : 0;
+}
+
+/**
+ * ResizeObserver —— Chrome 64。
+ * 手机端只在自定义侧栏指示条用过（本次无），但个别第三方库会探测；补一个空实现防止崩。
+ */
+export function polyfillResizeObserver(): void {
+  if (typeof (globalThis as Record<string, unknown>)['ResizeObserver'] === 'function') return;
+  class SimpleResizeObserver {
+    private readonly callback: (entries: unknown[], observer: unknown) => void;
+    private readonly targets: Element[] = [];
+
+    constructor(callback: (entries: unknown[], observer: unknown) => void) {
+      this.callback = callback;
+    }
+
+    observe(target: Element): void {
+      if (this.targets.indexOf(target) >= 0) return;
+      this.targets.push(target);
+      setTimeout(() => {
+        if (this.targets.indexOf(target) < 0) return;
+        const rect = target.getBoundingClientRect();
+        this.callback([{ target, contentRect: rect }], this);
+      }, 0);
+    }
+
+    unobserve(target: Element): void {
+      const index = this.targets.indexOf(target);
+      if (index >= 0) this.targets.splice(index, 1);
+    }
+
+    disconnect(): void {
+      this.targets.length = 0;
+    }
+  }
+  (globalThis as unknown as Record<string, unknown>)['ResizeObserver'] = SimpleResizeObserver;
+}
+
+/** requestIdleCallback —— Chrome 47；没有就退回 setTimeout */
+export function polyfillIdleCallback(): void {
+  const scope = globalThis as unknown as Record<string, unknown>;
+  if (typeof scope['requestIdleCallback'] !== 'function') {
+    scope['requestIdleCallback'] = (fn: (deadline: { didTimeout: boolean; timeRemaining: () => number }) => void): number =>
+      setTimeout(() => fn({ didTimeout: false, timeRemaining: () => 8 }), 1) as unknown as number;
+  }
+  if (typeof scope['cancelIdleCallback'] !== 'function') {
+    scope['cancelIdleCallback'] = (handle: number): void => {
+      clearTimeout(handle as unknown as ReturnType<typeof setTimeout>);
+    };
+  }
+}
+
 /** structuredClone —— Chrome 98；只用于纯数据（照片元信息、设置对象） */
 export function polyfillStructuredClone(): void {
   if (typeof globalThis.structuredClone === 'function') return;
@@ -161,4 +375,10 @@ export function installPolyfills(): void {
   polyfillMicrotask();
   polyfillStructuredClone();
   polyfillAbortSignalTimeout();
+  polyfillObjectStatics();
+  polyfillStringPad();
+  polyfillDomBasics();
+  polyfillIntersectionObserver();
+  polyfillResizeObserver();
+  polyfillIdleCallback();
 }

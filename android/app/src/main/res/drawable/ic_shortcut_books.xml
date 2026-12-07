@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 快捷方式图标：项目册（两本叠放的书，避免靠细线，小尺寸下也清晰） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#C87A43"
+        android:pathData="M4.5,4.2C4.5,3.5 5.1,3 5.8,3h6.4c0.7,0 1.3,0.5 1.3,1.2v15.6c0,0.7 -0.6,1.2 -1.3,1.2H5.8c-0.7,0 -1.3,-0.5 -1.3,-1.2V4.2z" />
+    <path
+        android:fillColor="#8D4526"
+        android:pathData="M9,8.4h3.2v1.6H9zM9,12h3.2v1.6H9z" />
+    <path
+        android:fillColor="#A86340"
+        android:pathData="M14.6,6.2c0,-0.6 0.5,-1.1 1.1,-1.1h3.1c0.6,0 1.1,0.5 1.1,1.1v13.6c0,0.6 -0.5,1.1 -1.1,1.1h-3.1c-0.6,0 -1.1,-0.5 -1.1,-1.1V6.2z" />
+</vector>

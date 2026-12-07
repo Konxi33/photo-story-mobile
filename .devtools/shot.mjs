@@ -66,6 +66,9 @@ const cdp = await connect(await pageWs());
 await cdp.send('Runtime.enable');
 await cdp.send('Log.enable');
 await cdp.send('Page.enable');
+// dev 服务器上 ?t=xxx 版本的模块会被浏览器 HTTP 缓存住，改了源码却还在跑旧的转换结果
+await cdp.send('Network.enable');
+await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
 await cdp.send('Emulation.setDeviceMetricsOverride', {
   width,
   height,
@@ -81,6 +84,13 @@ await cdp.send('Emulation.setUserAgentOverride', {
 });
 
 if (route !== '-') {
+  // dev 服务器上模块被 HMR 改过之后，同一个地址再 navigate 可能是空操作，
+  // 页面还用着旧的模块图（import 里少了新加的名字就会报 ReferenceError）。
+  // FRESH=1 时先清到 about:blank 再进页面，强制重建整棵模块图。
+  if (process.env.FRESH === '1') {
+    await cdp.send('Page.navigate', { url: 'about:blank' });
+    await sleep(250);
+  }
   await cdp.send('Page.navigate', { url: BASE + route });
   await sleep(Number(waitArg));
 }

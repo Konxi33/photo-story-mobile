@@ -35,6 +35,8 @@ const STATIC_PARENTS: Record<string, string> = {
   '/book': '/projects',
   '/trash': '/settings',
   '/changelog': '/settings',
+  '/compat': '/settings',
+  '/storage': '/settings',
 };
 
 /**
