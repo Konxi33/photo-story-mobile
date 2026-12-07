@@ -12,6 +12,7 @@
 
 import { AssetRepository } from '@/core/lib/db';
 import { hasBreakdown, readScore } from './score-read';
+import { readLines, readTags, readTechnique } from './analysis-read';
 import { formatDate } from '@/core/lib/utils';
 import type { ExportSettings, ExportStage, Photo, Project } from '@/core/types/domain';
 
@@ -338,24 +339,20 @@ function bookTexts(photo: Photo, index: number): Record<string, { text: string; 
           score.breakdown.color.toFixed(0)
         : '')
     : '';
-  const techLines = a
-    ? ([
-        ['构图', a.technique.composition],
-        ['光线', a.technique.lighting],
-        ['色彩', a.technique.color],
-      ] as const)
-        .filter(([, v]) => v && v.trim())
-        .map(([k, v]) => k + ' · ' + v)
-        .join('\n')
-    : '';
-  const tagLine = a && a.tags.length > 0 ? a.tags.slice(0, 5).map((t) => '#' + t).join(' ') : '';
-  const adviceList = (list: unknown): string[] =>
-    Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
-  const adviceText = adviceList(a?.improve ?? a?.scoreAdvice)
-    .map((x) => x.trim())
-    .filter(Boolean)
-    .slice(0, 2)
+  // 0.1.1.0：tech 走 readTechnique —— 老数据可能整个没有 technique，
+  // 直接点属性会在导出那一刻抛 'composition' of undefined，用户只看到「导出失败」。
+  const tech = readTechnique(a?.technique);
+  const techLines = ([
+    ['构图', tech.composition],
+    ['光线', tech.lighting],
+    ['色彩', tech.color],
+  ] as const)
+    .filter(([, v]) => v.trim().length > 0)
+    .map(([k, v]) => k + ' · ' + v)
     .join('\n');
+  const tagList = readTags(a?.tags);
+  const tagLine = tagList.slice(0, 5).map((t) => '#' + t).join(' ');
+  const adviceText = readLines(a?.improve ?? a?.scoreAdvice).slice(0, 2).join('\n');
   const exifLine = photo.exif
     ? [formatCamera(photo.exif), formatExifLine(photo.exif)].filter(Boolean).join('  ·  ')
     : a?.params
@@ -832,17 +829,17 @@ export async function exportToPptx(
             score.breakdown.color.toFixed(0)
           : '')
       : '';
-    const techLines = a
-      ? ([
-          ['构图', a.technique.composition],
-          ['光线', a.technique.lighting],
-          ['色彩', a.technique.color],
-        ] as const)
-          .filter(([, v]) => v && v.trim())
-          .map(([k, v]) => k + ' · ' + v)
-          .join('\n')
-      : '';
-    const tagLine = a && a.tags.length > 0 ? a.tags.slice(0, 5).map((t) => '#' + t).join(' ') : '';
+    // 0.1.1.0：同 bookTexts，tech/tags 一律经 readTechnique/readTags 兜底。
+    const tech = readTechnique(a?.technique);
+    const techLines = ([
+      ['构图', tech.composition],
+      ['光线', tech.lighting],
+      ['色彩', tech.color],
+    ] as const)
+      .filter(([, v]) => v.trim().length > 0)
+      .map(([k, v]) => k + ' · ' + v)
+      .join('\n');
+    const tagLine = readTags(a?.tags).slice(0, 5).map((t) => '#' + t).join(' ');
     // book 版式的文字统一由 bookTexts() 出（两遍式排版要在循环外先量一遍全书），
     // 这里不再逐页拼装，免得同一句话两处各写一遍、日后改一处漏一处。
 
@@ -870,12 +867,17 @@ export async function exportToPptx(
       const textArea = plan.boxes
         .filter((box) => box.id !== 'image')
         .reduce((sum, box) => sum + box.w * box.h, 0);
+      // 0.1.1.0：以前只算文字框，照片占的那一大块没算进来，于是每张照片页都被
+      // 判成「版心只用了不到一半」，30 张就报 30 页偏空 —— 照片页本来大半是照片。
+      const imageArea = plan.boxes
+        .filter((box) => box.id === 'image')
+        .reduce((sum, box) => sum + box.w * box.h, 0);
       const slideArea = (SLIDE_W - MARGIN * 2) * (SLIDE_H - MARGIN * 2);
       recordSlide({
         photoId: photo.id,
         blocks: printed,
         dropped,
-        fill: slideArea > 0 ? Math.min(1.4, textArea / slideArea + 0.35) : 0.6,
+        fill: slideArea > 0 ? Math.min(1.4, textArea / slideArea + imageArea / slideArea) : 0.6,
       });
     }
 

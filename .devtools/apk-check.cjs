@@ -30,10 +30,12 @@ const localBundles = fs
   .map((f) => ({ name: f, size: fs.statSync(path.join(distDir, f)).size }));
 
 const apkBundles = names.filter((n) => n.startsWith('assets/public/assets/index-'));
+const missing = localBundles.filter((b) => !apkBundles.some((n) => n.endsWith(b.name)));
 
 console.log('本地 dist:', localBundles);
 console.log('APK 内  :', apkBundles);
-console.log('一致    :', localBundles.length === 1 && apkBundles.some((n) => n.endsWith(localBundles[0].name)));
+console.log('一致    :', missing.length === 0);
+if (missing.length > 0) console.log('缺      :', missing.map((b) => b.name));
 console.log('APK 内 index.html:', names.includes('assets/public/index.html'));
 console.log('APK 内 图标数:', names.filter((n) => /ic_launcher/.test(n)).length);
 console.log('APK 内 测试图泄漏:', names.filter((n) => n.startsWith('assets/public/test-photos/')).length);

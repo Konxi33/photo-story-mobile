@@ -42,6 +42,7 @@ import { lineHeightMm, makeFont, measureLines, normalizeText } from './text-meas
 import { blockHasContent } from './bands';
 import { recordWordPage } from './audit';
 import { type PhotoBlockId, resolveBlocks } from './blocks';
+import { readTechnique } from './analysis-read';
 import { layoutOrder } from './layout';
 import { buildRunStyle } from './fonts';
 import { renderFlatBlock } from './flat-blocks';
@@ -115,20 +116,21 @@ const TECHNIQUE_KEYS: (keyof Technique)[] = ['composition', 'lighting', 'color',
 
 /** 拍摄手法 5 条：从后往前丢，直到高度够 */
 function fitTechnique(
-  technique: Technique,
+  technique: unknown,
   widthCm: number,
   maxCm: number,
   pt: number,
 ): Technique | undefined {
-  const present = TECHNIQUE_KEYS.filter((key) => String(technique[key] ?? '').trim().length > 0);
+  const tech = readTechnique(technique);
+  const present = TECHNIQUE_KEYS.filter((key) => tech[key].trim().length > 0);
   for (let keep = present.length; keep > 0; keep -= 1) {
     const allowed = present.slice(0, keep);
-    const text = allowed.map((key) => String(technique[key]).trim()).join(' ');
+    const text = allowed.map((key) => tech[key].trim()).join(' ');
     const need = Math.max(keep * pt * 0.03528 * 1.6, measureTextCm(text, widthCm, pt, 1.55).needCm);
     if (need + 0.35 <= maxCm) {
       const next: Technique = { composition: '', lighting: '', color: '', lens: '', post: '' };
       allowed.forEach((key) => {
-        next[key] = String(technique[key]);
+        next[key] = tech[key];
       });
       return next;
     }
@@ -749,11 +751,12 @@ export function buildCanvasBandsSection(params: CanvasBandsParams): (Paragraph |
         return textCm(analysis?.story ?? '', widthCm, compactPt(9.2), compactLine(15.5)) + 0.5;
       case 'technique': {
         if (!analysis) return 0;
-        const used = TECHNIQUE_KEYS.filter((key) => (analysis.technique[key] ?? '').trim().length > 0);
+        const tech = readTechnique(analysis.technique);
+        const used = TECHNIQUE_KEYS.filter((key) => tech[key].trim().length > 0);
         if (used.length === 0) return 0;
         const each = used.reduce(
           (sum, key) =>
-            sum + textCm(`${key} · ${analysis.technique[key]}`, widthCm, compactPt(8.4), compactLine(14.3)),
+            sum + textCm(`${key} · ${tech[key]}`, widthCm, compactPt(8.4), compactLine(14.3)),
           0,
         );
         return 0.65 + each + used.length * 0.12;
@@ -1366,6 +1369,7 @@ export function buildSingleFlowSection(params: SingleFlowParams): (Paragraph | T
   ];
   const MIN_IMAGE = 6.2;
   const MAX_IMAGE = 17;
+  const initialIds = [...ids];
   let total = ids.reduce((sum, id) => sum + costOf(id), 0);
   // 0.8.3：照片高度改成「这一页剩下的高度」，不再是恒定 60% 页高。
   // 原来固定 15cm（或 60% 页高）时，文字一多，图就被 Word 推到下一页，
@@ -1395,6 +1399,21 @@ export function buildSingleFlowSection(params: SingleFlowParams): (Paragraph | T
   while (budget() < imageH && imageH > MIN_IMAGE) {
     imageH = Math.max(MIN_IMAGE, imageH * 0.88);
   }
+  // 0.1.1.0：只有「为了腾地方而真的丢掉」才算 dropped。
+  // 以前直接拿 DROP_ORDER 反推，会把本来就没勾选的块（用户没开评分卡、没印标签）
+  // 也记成「空间不够省略了」，30 张就报 30 条无中生有的警告。
+  const droppedIds = initialIds.filter((id) => !ids.includes(id));
+
+  // 0.1.1.0：单栏流式也要登记体检 —— 以前只有画布流式调 recordWordPage，
+  // 于是 30 张照片的 Word 实际 34 页、体检只报 4 页（只有封面/总览/章扉）。
+  recordWordPage({
+    photoId: photo.id,
+    blocks: ids,
+    dropped: droppedIds,
+    imageHeightCm: imageH,
+    textHeightCm: total * TEXT_ESTIMATE_SLACK + headingCm,
+    contentHeightCm,
+  });
 
   const imageFrame = {
     widthCm,

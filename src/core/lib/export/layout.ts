@@ -21,6 +21,7 @@ import type { ExportSettings, Photo, PhotoAnalysis } from '@/core/types/domain';
 import { exportContentCm, exportContentHeightCm } from './metrics';
 
 import { BLOCK_MAP, BLOCKS, resolveBlocks, type PhotoBlockId } from './blocks';
+import { readTechnique } from './analysis-read';
 
 /* ------------------------------- 网格基础 ------------------------------- */
 
@@ -513,7 +514,7 @@ export const FONT_LADDER = [11.5, 10.5, 10, 9.5, 9, 8.5, 8, 7.5] as const;
 
 function techniqueLines(analysis: PhotoAnalysis | undefined): number {
   if (!analysis) return 0;
-  return Object.values(analysis.technique).filter((value) => String(value ?? '').trim().length > 0).length;
+  return Object.values(readTechnique(analysis.technique)).filter((value) => value.trim().length > 0).length;
 }
 
 function adviceLines(analysis: PhotoAnalysis | undefined): number {

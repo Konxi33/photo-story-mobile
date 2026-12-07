@@ -32,6 +32,7 @@ import {
 } from './paragraphs';
 import { tidyParam } from './params';
 import { readScore } from './score-read';
+import { readTechnique } from './analysis-read';
 
 export interface PhotoSectionParams {
   photo: Photo;
@@ -483,7 +484,10 @@ export function renderBlock(
 
     case 'technique': {
       if (!analysis || settings.includeTechnique === false) return [];
-      const items = TECHNIQUE_ORDER.filter((key) => analysis.technique[key].trim().length > 0);
+      // 0.1.1.0：老数据可能整个没有 technique，直接点属性会在导出那刻抛
+      // "Cannot read properties of undefined (reading 'composition')"。
+      const tech = readTechnique(analysis.technique);
+      const items = TECHNIQUE_ORDER.filter((key) => tech[key].trim().length > 0);
       if (items.length === 0) return [];
       const paragraphs: Paragraph[] = [
         blockParagraph({
@@ -512,7 +516,7 @@ export function renderBlock(
                 spec: fontOf(ctx, WORD_FONTS.techniqueLabel),
                 color: WORD_COLORS.midGray,
               },
-              { text: analysis.technique[key].trim(), spec: fontOf(ctx, WORD_FONTS.techniqueBody), color: WORD_COLORS.nearBlack },
+              { text: tech[key].trim(), spec: fontOf(ctx, WORD_FONTS.techniqueBody), color: WORD_COLORS.nearBlack },
             ],
             {
               hangingTwips: flow ? 0 : WORD_BODY.techniqueHangingIndentTwips,

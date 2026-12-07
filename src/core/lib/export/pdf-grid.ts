@@ -31,6 +31,7 @@ import { blockNeedCm, titlePtOf, type ItemPlan } from './layout';
 import { folioText } from './pdf-design';
 import { tidyParam } from './params';
 import { hasBreakdown, readScore } from './score-read';
+import { readTechnique } from './analysis-read';
 import { requireCompleteText } from './text-integrity';
 import {
   PT_TO_MM,
@@ -263,7 +264,7 @@ function paragraphHtml(
 
 /** 拍摄手法：整行测量，装不下从后往前整行丢；最后一行允许按整句缩短 */
 function techniqueRows(
-  technique: Technique,
+  technique: unknown,
   pt: number,
   widthMm: number,
   heightMm: number,
@@ -273,8 +274,9 @@ function techniqueRows(
   const textWidth = Math.max(6, widthMm - 2.6 * pt * PT_TO_MM - 1.5);
   const lineH = font.linePt * PT_TO_MM;
   const rowGap = 0.5;
-  const present = TECH_LABELS.filter(({ key }) => String(technique[key] ?? '').trim().length > 0).map(
-    ({ key, label }) => ({ label, text: normalizeText(String(technique[key])) }),
+  const tech = readTechnique(technique);
+  const present = TECH_LABELS.filter(({ key }) => tech[key].trim().length > 0).map(
+    ({ key, label }) => ({ label, text: normalizeText(String(tech[key])) }),
   );
 
   const out: { label: string; text: string }[] = [];

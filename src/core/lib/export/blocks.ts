@@ -11,6 +11,7 @@
 //   2. 板块再多，图片也要能缩到 minimumImageCm 保住整页不溢出，溢出了就要提示用户。
 
 import type { ExportSettings, Photo } from '@/core/types/domain';
+import { readTechnique } from './analysis-read';
 
 /** 照片页里可以拼装的板块 */
 export type PhotoBlockId =
@@ -298,7 +299,7 @@ export function blockHeightCm(id: PhotoBlockId, input: PageFitInput): number {
     }
     case 'technique': {
       if (!analysis) return 0;
-      const lines = Object.values(analysis.technique).filter((value) => value.trim().length > 0).length;
+      const lines = Object.values(readTechnique(analysis.technique)).filter((value) => value.trim().length > 0).length;
       return lines > 0 ? lines * 0.6 + 0.95 : 0;
     }
     case 'params': {

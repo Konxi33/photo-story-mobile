@@ -115,7 +115,8 @@ if (existing.length && !REUPLOAD) {
   console.log('附件已存在，跳过（要覆盖请加 --reupload）');
 } else {
   for (const file of existing) {
-    await api(`/repos/${REPO}/releases/attach_files/${file.id}`, { method: 'DELETE' });
+    // Gitee 的删除接口必须带 release_id：/releases/{release_id}/attach_files/{file_id}
+    await api(`/repos/${REPO}/releases/${release.id}/attach_files/${file.id}`, { method: 'DELETE' });
     console.log(`已删除旧附件 ${file.name}`);
   }
   const uploaded = await upload(release.id, apkPath, apkName);

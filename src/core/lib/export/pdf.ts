@@ -28,6 +28,7 @@ import { renderFileName } from './file-name';
 import { encodeImageForDocx } from './image-encode';
 import { tidyParam } from './params';
 import { hasBreakdown, readScore } from './score-read';
+import { readTechnique } from './analysis-read';
 import { GRID_HEADING_RESERVE_CM, buildGridPhotoPage } from './pdf-grid';
 import { exportContentCm, exportContentHeightCm, exportMarginCm } from './metrics';
 import { HEAD_FONT_CSS, bodyFontOption, headFontOption, normalizeExportSettings, paperTintOption } from './bookStyle';
@@ -353,12 +354,15 @@ export async function buildAlbumHtml(params: ExportPdfParams): Promise<string> {
     const specLine =
       capStyle === 'title' ? undefined : paramLine || exifLine || undefined;
 
-    const technique =
-      blocks.includes('technique') && a
-        ? TECH_LABELS.filter(({ key }) => a.technique[key] && a.technique[key].trim()).map(
-            ({ key, label }) => ({ label, text: (a.technique[key] ?? '').trim() }),
-          )
-        : [];
+    // 0.1.1.0：老数据分析可能没有 technique，走 readTechnique 兜底，
+    // 否则这一页会在导出那刻抛 "reading 'composition'"。
+    const techRows = blocks.includes('technique') && a ? readTechnique(a.technique) : null;
+    const technique = techRows
+      ? TECH_LABELS.filter(({ key }) => techRows[key].trim().length > 0).map(({ key, label }) => ({
+          label,
+          text: techRows[key].trim(),
+        }))
+      : [];
 
     const readOut = blocks.includes('score') ? readScore(a?.score) : null;
     const score =
