@@ -51,6 +51,11 @@ cd android && ./gradlew assembleRelease
 
 `public/compat/` 里还有一层运行时垫片，兜住缺失的 API。
 
+## 下载
+
+- GitHub：[Releases](https://github.com/Konxi33/photo-story-mobile/releases)
+- Gitee：[Releases](https://gitee.com/konxi33/photo-story/releases)（国内下载更快，应用内自动检查更新也走这里）
+
 ## 版本
 
 当前 0.1.3.0。详细改动见 `docs/更新日志_0.1.3.0.m.md`，应用内「设置 → 更新日志」同源。
