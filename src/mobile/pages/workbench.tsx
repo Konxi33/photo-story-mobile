@@ -2437,6 +2437,15 @@ export function WorkbenchPage(): React.ReactElement {
             }}
           />
           <ListRow
+            icon={<Icon.layout size={18} />}
+            title="排版台"
+            subtitle="一页里哪块在哪、多大，你来定"
+            onClick={() => {
+              setHeaderMenuOpen(false);
+              navigate(`${ROUTES.studio}/${projectId}`);
+            }}
+          />
+          <ListRow
             icon={<Icon.layers size={18} />}
             title="编排成书"
             subtitle="按章节排顺序、写导语"

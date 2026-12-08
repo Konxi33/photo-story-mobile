@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 
 import { applyAppearance, readAppearance, systemPrefersDark } from '@/mobile/support/appearance';
 import { initPerfMode } from '@/mobile/support/perf';
@@ -106,7 +106,9 @@ function AppRoutes() {
         element={
           <AppFrame>
             <Routes>
-              <Route path="/" element={<Guarded label="home"><HomePage /></Guarded>} />
+              {/* 空 hash（刚打开、或深链没带 #/xxx）统一落到主页，这样底部标签的
+                  「当前页」判断有确定答案，不会出现四个标签全不亮的空档。 */}
+              <Route path="/" element={<Navigate to="/home" replace />} />
               <Route path="/home" element={<Guarded label="home"><HomePage /></Guarded>} />
               <Route path="/projects" element={<Guarded label="projects"><ProjectsPage /></Guarded>} />
               <Route path="/gallery" element={<Guarded label="gallery"><GalleryPage /></Guarded>} />
@@ -122,6 +124,12 @@ function AppRoutes() {
               <Route path="/compat" element={<Guarded label="compat"><CompatPage /></Guarded>} />
               <Route path="/storage" element={<Guarded label="storage"><StoragePage /></Guarded>} />
               <Route path="/settings" element={<Guarded label="settings"><SettingsPage /></Guarded>} />
+              {/* 带参数的页面在没有参数时（深链只带了 /studio、/flip，或用户手输）
+                  不能落进 404 —— 那不是「页面不存在」，是「还没选项目」。
+                  统一送去项目列表，让用户先挑一个。 */}
+              <Route path="/studio" element={<Navigate to="/projects" replace />} />
+              <Route path="/flip" element={<Navigate to="/book" replace />} />
+              <Route path="/book/:projectId" element={<Navigate to="/book" replace />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </AppFrame>

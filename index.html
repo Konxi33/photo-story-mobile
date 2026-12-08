@@ -1,6 +1,13 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="light" data-motion="full">
   <head>
+    <!--
+      老内核兼容垫片：必须排在所有 script（包括 module 与 legacy 包）之前。
+      public/compat/prelude.js 是纯 ES5，补 BigInt、RegExp 的 \p{...} Unicode 属性转义、
+      AbortController/AbortSignal 等 Chromium < 67 缺的东西 —— 缺任何一条，
+      依赖它的模块在「顶层求值」阶段就抛，整张模块图 reject，页面停在启动遮罩上（白屏）。
+    -->
+    <script src="./compat/prelude.js"></script>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
@@ -26,7 +33,14 @@
       }
       #ps-boot {
         position: fixed;
-        inset: 0;
+        /* 不用 inset:0 —— 它要 Chrome 87，安卓 8 那批 WebView（Chromium 5x–6x）
+           整条声明被丢弃，遮罩塌成左上角一小块，叠在近白的 #faf8f3 上，
+           用户看到的就是「纯白屏」，连「正在打开」四个字都没有。
+           四条物理边老内核从 Chrome 26 起就认。 */
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         display: grid;
         place-items: center;
         align-content: center;

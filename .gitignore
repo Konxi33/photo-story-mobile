@@ -11,6 +11,18 @@ dist-ssr/
 .devtools/shots/
 .devtools/*.png
 
+# 一次性排查脚本与原始日志（结论已写进 docs/，这些只是当时的取证材料）
+.devtools/_parse-probe*.cjs
+.devtools/tmp-*.cjs
+.devtools/apk-www/
+.devtools/forensics/
+.devtools/forensics_*.txt
+.devtools/oppolog/
+.devtools/oppolog2/
+.devtools/js/
+.devtools/req-original-*.txt
+tmp-*.txt
+
 # Capacitor 生成的安卓构建产物
 android/.gradle/
 android/app/build/

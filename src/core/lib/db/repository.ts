@@ -70,15 +70,23 @@ export const ProjectRepository = {
 
       for (const project of projects.reverse()) {
         const photos = await db.getAllFromIndex(STORES.photos, IDX.photosByProject, project.id);
+        // 回收站里的照片不算：删了照片但项目卡还显示「12 张」是最容易让人困惑的地方。
+        // 排序用 comparePhotoOrder，取到的「第一张」才是用户在项目里看到的第一张。
+        const alive = photos.filter((photo) => !photo.deletedAt).sort(comparePhotoOrder);
+        // 没设封面（或封面那张已经被删）时，用第一张照片顶上：
+        // 以前这种情况项目卡永远是一块灰色占位，看起来像图片没加载出来。
+        const covered = project.coverPhotoId
+          ? alive.some((photo) => photo.id === project.coverPhotoId)
+          : false;
         summaries.push({
           id: project.id,
           name: project.name,
           createdAt: project.createdAt,
           updatedAt: project.updatedAt,
-          coverPhotoId: project.coverPhotoId,
-          photoCount: photos.length,
-          successCount: photos.filter((p) => p.status === 'success').length,
-          failedCount: photos.filter((p) => p.status === 'failed').length,
+          coverPhotoId: covered ? project.coverPhotoId : alive[0]?.id,
+          photoCount: alive.length,
+          successCount: alive.filter((p) => p.status === 'success').length,
+          failedCount: alive.filter((p) => p.status === 'failed').length,
         });
       }
 

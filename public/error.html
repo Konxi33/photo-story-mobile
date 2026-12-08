@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#fbf9f5" />
+    <title>照片故事 · 这台设备打不开</title>
+    <!--
+      兜底页：只在「系统 WebView 实在太旧、连 ES5 兜底脚本都跑不动」时显示。
+      这里不引任何外部资源、不写一行 ES2015，就是为了保证它自己一定能显示出来。
+    -->
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 32px 24px calc(32px + env(safe-area-inset-bottom, 0px));
+        background: #fbf9f5;
+        color: #1a1712;
+        font-family: -apple-system, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+        font-size: 16px;
+        line-height: 1.65;
+        -webkit-text-size-adjust: 100%;
+      }
+      .wrap {
+        max-width: 520px;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 22px;
+        line-height: 1.35;
+      }
+      .lead {
+        margin: 0 0 24px;
+        color: #6b6459;
+        font-size: 15px;
+      }
+      .card {
+        padding: 16px 18px;
+        border: 1px solid #e6e0d5;
+        border-radius: 12px;
+        background: #fff;
+      }
+      h2 {
+        margin: 0 0 10px;
+        font-size: 15px;
+      }
+      ol {
+        margin: 0;
+        padding-left: 20px;
+      }
+      li {
+        margin: 0 0 8px;
+      }
+      li:last-child {
+        margin-bottom: 0;
+      }
+      .hint {
+        margin: 20px 0 0;
+        color: #6b6459;
+        font-size: 13px;
+      }
+      code {
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: #f1ece2;
+        font-family: ui-monospace, Menlo, Consolas, monospace;
+        font-size: 13px;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #121114;
+          color: #f3efe7;
+        }
+        .lead,
+        .hint {
+          color: #9c9384;
+        }
+        .card {
+          border-color: #2c2830;
+          background: #1c1a1f;
+        }
+        code {
+          background: #242128;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>这台设备打不开照片故事</h1>
+      <p class="lead">
+        应用需要手机自带的「Android System WebView」来显示界面。这台机器上的版本太旧了，界面加载不出来。
+      </p>
+
+      <div class="card">
+        <h2>两个办法，任选一个</h2>
+        <ol>
+          <li>
+            打开应用商店（OPPO 软件商店、华为应用市场、小米应用商店等），搜索
+            <strong>Android System WebView</strong> 或 <strong>Chrome</strong>，更新到最新版，再重新打开照片故事。
+          </li>
+          <li>
+            进「设置 → 软件更新」，把系统更新到最新版；系统更新通常会一并升级 WebView。
+          </li>
+        </ol>
+      </div>
+
+      <p class="hint">
+        你的照片和项目都存在手机本地，没有上传，更新系统组件不会动它们。装好新版后重新打开应用即可。
+      </p>
+    </div>
+  </body>
+</html>

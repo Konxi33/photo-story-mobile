@@ -6,7 +6,8 @@
 //   网格   = 等高方块，3/4/5 列可调，用来快速扫一遍；
 //   相册   = 按项目分组、每组一行横向滑动，换项目看时不丢上下文。
 // 多选靠长按进入（桌面版靠悬停出现的勾选框），选中后底部浮出操作条；
-// 这一页唯一的写操作是 updateMany(ids, { selected })。
+// 这一页的写操作有两个：改选片状态 updateMany(ids, { selected })、
+// 批量删到回收站 softDelete(ids)（8 秒内可撤销，之后还能在「回收站」里找回）。
 // 大图预览只读：桌面版预览也没有编辑，两端保持同一口径。
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -130,6 +131,8 @@ export function GalleryPage() {
   const [selectMode, setSelectMode] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [saving, setSaving] = useState(false);
+  const [undo, setUndo] = useState<{ ids: string[]; label: string } | null>(null);
+  const undoIdsRef = useRef<string[]>([]);
 
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
@@ -305,6 +308,56 @@ export function GalleryPage() {
     },
     [saving, pickedPhotos, picked, toast, exitSelect],
   );
+
+  /* -------------------------------------------------------------- 批量删除 */
+
+  // 删除和电脑版同一口径：先进回收站（软删），8 秒内可撤销，之后也能在「回收站」找回。
+  // 不弹确认框 —— 能撤销的操作用确认框拦反而更烦；真正不可逆的（清空回收站）才确认。
+  const deletePicked = useCallback(async () => {
+    if (saving) return;
+    const ids = pickedPhotos.map((photo) => photo.id);
+    if (ids.length === 0) {
+      exitSelect();
+      return;
+    }
+    setSaving(true);
+    try {
+      await PhotoRepository.softDelete(ids);
+      const set = new Set(ids);
+      setItems((prev) => prev.filter((item) => !set.has(item.photo.id)));
+      setUndo({ ids, label: `已把 ${ids.length} 张移到回收站` });
+      exitSelect();
+    } catch (error) {
+      toast('删除失败', (error as Error).message, 'bad');
+    } finally {
+      setSaving(false);
+    }
+  }, [saving, pickedPhotos, toast, exitSelect]);
+
+  const undoDelete = useCallback(async () => {
+    const ids = undoIdsRef.current;
+    setUndo(null);
+    undoIdsRef.current = [];
+    if (ids.length === 0) return;
+    try {
+      await PhotoRepository.restore(ids);
+      await load();
+      toast('已恢复', `找回 ${ids.length} 张`);
+    } catch (error) {
+      toast('恢复失败', (error as Error).message, 'bad');
+    }
+  }, [load, toast]);
+
+  // 撤销条 8 秒后自己消失（和项目内工作台一致，手机上没有悬停，必须给明确时限）
+  useEffect(() => {
+    if (!undo) return;
+    undoIdsRef.current = undo.ids;
+    const timer = window.setTimeout(() => {
+      setUndo(null);
+      undoIdsRef.current = [];
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [undo]);
 
   // 安卓返回键：先退多选，再退预览
   useEffect(() => {
@@ -541,12 +594,39 @@ export function GalleryPage() {
           </Button>
           <Button
             size="sm"
+            variant="ghost"
+            disabled={picked.size === 0}
+            onClick={() => void deletePicked()}
+          >
+            <span style={{ color: 'var(--m-bad)' }}>删除</span>
+          </Button>
+          <Button
+            size="sm"
             variant={allPickedSelected ? 'secondary' : 'primary'}
             loading={saving}
             disabled={picked.size === 0}
             onClick={() => void applySelection(!allPickedSelected)}
           >
             {allPickedSelected ? '取消选片' : '加入选片'}
+          </Button>
+        </div>
+      )}
+
+      {/* 撤销条：删完 8 秒内给一次后悔的机会，和项目内工作台一致 */}
+      {undo && !selectMode && (
+        <div
+          className="fixed inset-x-0 z-40 flex items-center gap-2 px-4 py-2.5"
+          style={{
+            bottom: 'calc(var(--m-tabbar-h) + var(--m-safe-bottom))',
+            background: 'var(--m-ink)',
+            animation: 'm-fade-in 160ms var(--m-ease) both',
+          }}
+        >
+          <span className="min-w-0 flex-1 truncate text-[13px]" style={{ color: 'var(--m-surface)' }}>
+            {undo.label}
+          </span>
+          <Button size="sm" variant="ghost" onClick={() => void undoDelete()}>
+            <span style={{ color: 'var(--m-copper-soft)' }}>撤销</span>
           </Button>
         </div>
       )}

@@ -9,7 +9,7 @@
 // 这样工作台、成书、排版台这类需要全屏的页面可以完全不要顶栏。
 
 import { useMemo, type MouseEvent, type ReactNode } from 'react';
-import { NavLink, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
+import { Link, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
 
 import { ROUTES } from '@/core/config/app';
 import { goBack, goTab } from '@/mobile/shell/navigation';
@@ -93,15 +93,21 @@ const TABS = [
 ] as const;
 
 const TAB_PATHS: Record<string, string[]> = {
-  home: [ROUTES.home, '/'],
-  projects: [ROUTES.projects, '/projects/', ROUTES.score, ROUTES.review, ROUTES.compare, ROUTES.lab, ROUTES.growth, ROUTES.themes],
+  // 注意：这里不能放 '/'。HashRouter 在「空 hash」（刚打开、深链没带 #/xxx）时
+  // pathname 就是 '/'，若把 '/' 算进主页，任何页面切回来都会被判成主页高亮 ——
+  // 这正是「底部 4 个 Tab 永远停在主页」的原因。空 hash 由 AppRoutes 统一重定向到 /home。
+  home: [ROUTES.home],
+  projects: [ROUTES.projects, '/projects/', ROUTES.score, ROUTES.review, ROUTES.compare, ROUTES.lab, ROUTES.growth, ROUTES.themes, ROUTES.book],
   photo: [ROUTES.gallery],
   me: [ROUTES.settings, ROUTES.trash, ROUTES.changelog, ROUTES.compat, ROUTES.storage],
 };
 
 function tabActive(icon: string, pathname: string): boolean {
   const paths = TAB_PATHS[icon] ?? [];
-  return paths.some((path) => (path.endsWith('/') ? pathname.startsWith(path) : pathname === path));
+  const normalized = pathname.length > 1 && pathname.endsWith('/') ? pathname.replace(/\/+$/, '') : pathname;
+  return paths.some((path) =>
+    path.endsWith('/') ? normalized.startsWith(path) : normalized === path,
+  );
 }
 
 function TabIcon({ name, active }: { name: string; active: boolean }) {
@@ -157,8 +163,12 @@ function BottomTabs() {
       <div className="flex">
         {TABS.map((tab) => {
           const active = tabActive(tab.icon, pathname);
+          // 用 Link 而不是 NavLink：当前项由上面的 tabActive 统一判定。
+          // NavLink 的 isActive 只认「to 精确匹配或它的子路径」，跟 TAB_PATHS
+          // 里「评分/评审落在项目、回收站/更新日志落在我的」这套归组不一致 ——
+          // 视觉上高亮了、读屏器却读不到 aria-current。
           return (
-            <NavLink
+            <Link
               key={tab.to}
               to={tab.to}
               replace
@@ -174,7 +184,7 @@ function BottomTabs() {
               >
                 {tab.label}
               </span>
-            </NavLink>
+            </Link>
           );
         })}
       </div>

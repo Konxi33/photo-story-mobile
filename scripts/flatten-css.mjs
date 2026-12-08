@@ -185,6 +185,58 @@ function flattenLogical(css) {
 }
 
 /**
+ * `@property` 的兜底块（Tailwind 4 生成）：
+ *
+ *   @supports (((-webkit-hyphens:none)) and (not (margin-trim:block))) or (...)
+ *   { *,:before,:after,::backdrop{--tw-border-style:solid;--tw-shadow:0 0 #0000;…} }
+ *
+ * 这块本来是给「不支持 @property 的浏览器」的兜底，但它的探测条件用的是
+ * `-webkit-hyphens` / `margin-trim` / `rgb(from …)` —— 安卓 8 那批 Chrome 5x–6x
+ * 三个都不支持，于是**兜底自己也被跳过**。实测 Chromium 61 上
+ * `--tw-border-style` 是空值，`.border{border-style:var(--tw-border-style)}` 于是算出
+ * `none`，`border-width` 跟着变 0 —— `secondary` 按钮的描边整条消失。
+ *
+ * 这些声明本身只是普通自定义属性（Chrome 49 就支持），老内核完全吃得下，
+ * 所以直接把 `@supports` 外壳脱掉，让兜底无条件生效。
+ */
+function unwrapTwFallback(css) {
+  let out = '';
+  let i = 0;
+  while (i < css.length) {
+    const at = css.indexOf('@supports', i);
+    if (at === -1) {
+      out += css.slice(i);
+      break;
+    }
+    out += css.slice(i, at);
+    let j = css.indexOf('{', at);
+    if (j === -1) {
+      out += css.slice(at);
+      break;
+    }
+    let depth = 0;
+    let k = j;
+    for (; k < css.length; k += 1) {
+      if (css[k] === '{') depth += 1;
+      else if (css[k] === '}') {
+        depth -= 1;
+        if (depth === 0) break;
+      }
+    }
+    const body = css.slice(j + 1, k);
+    // 只有「整块都在给 --tw-* 变量设初值」的兜底块才脱壳；
+    // 真正的特性探测（color-mix 等）必须保留，否则新内核会被旧值覆盖。
+    if (body.includes('--tw-') && !body.includes('color-mix(')) {
+      out += unwrapTwFallback(body);
+    } else {
+      out += css.slice(at, k + 1);
+    }
+    i = k + 1;
+  }
+  return out;
+}
+
+/**
  * dvh / svh / lvh（动态视口单位）要 Chrome 108（2022-12）。
  * Tailwind 4 的 min-h-dvh 生成 `min-height:100dvh`；老内核不认这个单位，
  * 整条声明被丢弃 —— 容器就没有最小高度，页面可能塌成一条线。
@@ -203,7 +255,7 @@ for (const name of readdirSync(DIR)) {
   const path = join(DIR, name);
   const before = readFileSync(path, 'utf8');
   if (!before.includes('@layer') && !before.includes(':where(') && !before.includes(':is(') && !/(?:inset|margin|padding)-(?:inline|block)/.test(before)) continue;
-  const after = flattenViewportUnits(flattenLogical(flattenWhere(flattenLayers(before))));
+  const after = flattenViewportUnits(unwrapTwFallback(flattenLogical(flattenWhere(flattenLayers(before)))));
   writeFileSync(path, after, 'utf8');
   files += 1;
   const leftovers = [];

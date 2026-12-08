@@ -26,6 +26,10 @@ const ROOT_TABS = ['/home', '/projects', '/gallery', '/settings'];
 
 /** 固定父级：这些页面都是某个根 Tab 下的工具页 */
 const STATIC_PARENTS: Record<string, string> = {
+  // 带参数的页面在「没带参数」时（深链只有 /studio）不该落 404，
+  // 它的上一层级就是项目列表；/flip 没参数时会被重定向到成书页。
+  '/studio': '/projects',
+  '/flip': '/projects',
   '/score': '/projects',
   '/review': '/projects',
   '/compare': '/projects',

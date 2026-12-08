@@ -40,6 +40,9 @@ const config: CapacitorConfig = {
   },
   server: {
     androidScheme: 'https',
+    // WebView 太旧时 Capacitor 会停在这里兜底（错误页是纯 ES5 + 内联样式，
+    // 不依赖打包产物）。没有 errorPath 时它只往 logcat 打一行日志然后静默白屏。
+    errorPath: 'error.html',
   },
   plugins: {
     // 模型服务商大多不发 Access-Control-Allow-Origin，WebView 里直连 fetch 会被 CORS 拦。

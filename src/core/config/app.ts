@@ -10,7 +10,7 @@ export const APP_DESCRIPTION = '把照片，写成一册随笔' as const;
 // 注意：这个常量必须和 package.json 的 version 一致（界面、更新检查、.zpgs 清单都用它）。
 // 0.8.5 / 0.8.6 两次只改了 package.json、忘了改这里，界面上一直显示 0.8.4 ——
 // 现在由 src/config/__tests__/app-version.test.ts 守着，两边不一致测试就红。
-export const APP_VERSION = '0.1.2.0' as const;
+export const APP_VERSION = '0.1.3.0' as const;
 // 手机版有自己的版本节奏：电脑版 1.0.0 是功能基线，手机端从这里重新编号。
 //
 // 版本号规则（与电脑版一致，末尾多一个 m 表示手机版）：

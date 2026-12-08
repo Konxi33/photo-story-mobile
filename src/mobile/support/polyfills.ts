@@ -348,7 +348,12 @@ export function polyfillStructuredClone(): void {
  * 老内核上没有这个方法会直接 TypeError，导出体检/版面评审整条链路走不通。
  */
 export function polyfillAbortSignalTimeout(): void {
-  const signal = AbortSignal as unknown as Record<string, unknown>;
+  // 自己也要判空：`AbortSignal` 本身在老内核上就可能不存在（Chrome 66 才有），
+  // 直接 `const signal = AbortSignal` 会让补丁自己在模块初始化时抛 ReferenceError，
+  // 比它要修的问题还严重。先兜住类型，再兜住方法。
+  const ctor = (globalThis as unknown as Record<string, unknown>)['AbortSignal'];
+  if (!ctor) return;
+  const signal = ctor as Record<string, unknown>;
   if (typeof signal['timeout'] === 'function') return;
   signal['timeout'] = (ms: number): AbortSignal => {
     const controller = new AbortController();

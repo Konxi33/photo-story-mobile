@@ -127,8 +127,19 @@ export function HomePage() {
                 <ActionTile
                   icon={<Icon.layout size={20} />}
                   title="排版台"
-                  hint="一页哪块在哪你说了算"
-                  onClick={() => navigate(ROUTES.studio)}
+                  hint={last ? `调「${last.name}」的版面` : '先建一个项目'}
+                  onClick={() => {
+                    // 排版台是「某个项目的版面」，没有项目就没有版面可调。
+                    // 以前这里直接跳 /studio（不带项目号），命中 404，用户看到的就是
+                    // 「这个地址在手机版里没有对应的页面」—— 现在要么直接进上次那个项目，
+                    // 要么把人带去新建项目，绝不落到 404。
+                    if (last) {
+                      navigate(`${ROUTES.studio}/${last.id}`);
+                      return;
+                    }
+                    toast('还没有项目', '先建一个项目，才有版面可调');
+                    navigate(`${ROUTES.projects}?new=1`);
+                  }}
                 />
               </div>
             </div>
